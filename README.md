@@ -15,7 +15,7 @@ OrbLoop 本身是什么、源码在哪：见主仓库 <https://github.com/zhi-zh
 - 安装包（Windows 10 或 11）：[orbloop-trial-setup.zip](https://github.com/zhi-zhi-z/orbloop-trial/releases/latest/download/orbloop-trial-setup.zip)
 - 以前发过的版本：[releases](https://github.com/zhi-zhi-z/orbloop-trial/releases)
 
-第一次双击包里的“Start-Orbloop”，它自己准备 Node.js 运行环境、装好 orbloop；电脑里已经有 Node 22 以上的就直接用现成的，没有才下一份便携版。这一步要等几分钟，中途别关窗口。
+第一次双击包里的“Start-Orbloop”，它先把 Node.js 和 orbloop 装好，要等几分钟，中途别关窗口。
 
 ## 装之前先要到一把 key
 
