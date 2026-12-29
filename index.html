@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OrbLoop 怎么用</title>
+<style>
+  :root{
+    --ink:#1c1f23;
+    --ink-2:#4a5058;
+    --ink-3:#767d87;
+    --line:#e3e6ea;
+    --bg:#fbfbfa;
+    --card:#ffffff;
+    --accent:#2f6f4f;
+    --accent-soft:#eef5f0;
+    --warn:#8a5a12;
+    --warn-soft:#fdf5e6;
+    --code:#f4f5f6;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei","Source Han Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+    line-height:1.75;font-size:16px;
+  }
+  .wrap{max-width:820px;margin:0 auto;padding:28px 20px 80px;}
+  header.hero{padding:8px 0 18px;}
+  .kicker{font-size:13px;letter-spacing:.12em;color:var(--ink-3);margin:0 0 10px;}
+  h1{font-size:26px;line-height:1.35;margin:0 0 10px;letter-spacing:.01em;}
+  .lead{color:var(--ink-2);margin:0 0 18px;font-size:15px;}
+  .picks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+  .pick{
+    text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;
+    padding:14px 14px;cursor:pointer;font:inherit;color:var(--ink);
+    transition:border-color .15s,background .15s,box-shadow .15s;
+  }
+  .pick strong{display:block;font-size:15px;margin-bottom:2px;}
+  .pick small{display:block;color:var(--ink-3);font-size:12.5px;line-height:1.5;}
+  .pick{text-decoration:none;}
+  .pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  /* 挑一类靠这三颗单选项的状态，不用脚本也不改地址，手机预览页里点一下就是一下 */
+  .pick-radio{position:absolute;width:1px;height:1px;opacity:0;margin:0;pointer-events:none;}
+  .pick{cursor:pointer;}
+  #pick-bag:checked ~ header .p-bag,
+  #pick-self:checked ~ header .p-self,
+  #pick-all:checked ~ header .p-all{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent) inset;}
+  #pick-bag:checked ~ main .only-self,
+  #pick-bag:checked ~ main .li-self,
+  #pick-self:checked ~ main .only-bag,
+  #pick-self:checked ~ main .li-bag{display:none !important;}
+  #pick-bag:checked ~ nav .toc-self,
+  #pick-self:checked ~ nav .toc-bag{display:none !important;}
+  #pick-bag:focus-visible ~ header .p-bag,
+  #pick-self:focus-visible ~ header .p-self,
+  #pick-all:focus-visible ~ header .p-all{outline:2px solid var(--accent);outline-offset:2px;}
+
+  .toc{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 6px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+  .toc a{font-size:13px;color:var(--ink-2);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 11px;background:var(--card);}
+  .toc a:hover{border-color:var(--accent);color:var(--accent);}
+
+  section{margin:30px 0 0;scroll-margin-top:16px;}
+  h2{font-size:19px;margin:0 0 4px;letter-spacing:.02em;}
+  .sub{font-size:13px;color:var(--ink-3);margin:0 0 14px;}
+  h3{font-size:16px;margin:22px 0 8px;color:var(--ink);}
+  p{margin:0 0 12px;color:var(--ink-2);}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 14px;}
+  .card.step{border-left:3px solid var(--accent);}
+  ol,ul{margin:0 0 12px;padding-left:22px;color:var(--ink-2);}
+  ol li,ul li{margin:0 0 8px;}
+  code,.mono{font-family:"Cascadia Mono",Consolas,"Noto Sans Mono",monospace;background:var(--code);border-radius:5px;padding:1px 6px;font-size:13.5px;color:var(--ink);}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto;margin:0 0 12px;}
+  pre code{background:none;padding:0;font-size:13.5px;line-height:1.7;}
+  .badge{display:inline-block;font-size:11.5px;line-height:1.4;padding:2px 7px;border-radius:999px;margin-right:6px;vertical-align:2px;}
+  .b-bag{background:var(--accent-soft);color:var(--accent);border:1px solid #cfe3d6;}
+  .b-self{background:#f2f1fb;color:#4b4a86;border:1px solid #dedcf5;}
+  .b-both{background:#f6f6f6;color:var(--ink-3);border:1px solid var(--line);}
+  .note{background:var(--warn-soft);border:1px solid #f0e2c8;border-radius:10px;padding:12px 14px;color:var(--warn);font-size:14.5px;margin:0 0 12px;}
+  .files{width:100%;border-collapse:collapse;margin:0 0 14px;font-size:14.5px;}
+  .files th,.files td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink-2);}
+  .files th{color:var(--ink);font-weight:600;font-size:13.5px;background:#fafafa;}
+  .files code{font-size:13px;}
+  .hidden{display:none !important;}
+  .end{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--ink-3);}
+  @media (max-width:640px){
+    .wrap{padding:20px 14px 64px;}
+    h1{font-size:22px;}
+    .picks{grid-template-columns:1fr;gap:8px;}
+    .toc{gap:6px;}
+    .toc a{font-size:12.5px;padding:3px 9px;}
+    .card{padding:14px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<input type="radio" name="pick" id="pick-bag" class="pick-radio">
+<input type="radio" name="pick" id="pick-self" class="pick-radio">
+<input type="radio" name="pick" id="pick-all" class="pick-radio" checked>
+
+<header class="hero">
+  <p class="kicker">OrbLoop 试用 · 2026-12-29</p>
+  <h1>这是全部说明的网页版；先认清自己属于哪一类，再挑按钮</h1>
+  <p class="lead">随包发的两份文字、加上包里那份 6 步，内容全部收在这一页里，只是分成了块、可以只挑自己要的那段看。下面三颗按钮，挑一颗就只看对应内容；不想挑就从头往下读，顺序就是该做的顺序。</p>
+  <div class="picks" aria-label="选读者类型">
+    <label class="pick p-bag" for="pick-bag"><strong>我不会装</strong><small>用安装包，双击就行</small></label>
+    <label class="pick p-self" for="pick-self"><strong>我会自己装</strong><small>敲命令，npm 装</small></label>
+    <label class="pick p-all" for="pick-all"><strong>两边都看</strong><small>全部内容按顺序排</small></label>
+  </div>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <a class="toc-bag" href="#s1">解压前先看</a>
+  <a class="toc-bag" href="#s2">解压后照做</a>
+  <a class="toc-self" href="#s3">怎么装</a>
+  <a href="#s4">卡在 key 上</a>
+  <a href="#s5">窗口里每行是什么</a>
+  <a href="#s6">它问 Allow</a>
+  <a href="#s7">要留意的三类</a>
+  <a href="#s8">报错怎么读</a>
+  <a href="#s9">出问题怎么留证据</a>
+  <a href="#s10">下次打开与更新</a>
+  <a href="#s11">不用了怎么删</a>
+</nav>
+
+<main>
+
+<!-- ===================== 1 · 解压前 ===================== -->
+<section id="s1" class="only-bag">
+  <h2>解压之前先看这一节</h2>
+  <p class="sub"><span class="badge b-bag">用安装包的</span>文件：<code>orbloop-trial-setup.zip</code></p>
+  <p><a class="pick" href="https://github.com/zhi-zhi-z/orbloop-trial/releases/latest/download/orbloop-trial-setup.zip"><strong>下载 orbloop-trial-setup.zip</strong><small>Windows 10 / 11 · 下载后解压，双击 Start-Orbloop</small></a></p>
+
+  <div class="card">
+    <p>这个 zip 里是一套 OrbLoop 试用包，给不会自己装 Node、不会敲 npm 的人用。解压出来是一个文件夹，里面有个 <code>Start-Orbloop</code>，双击它，它替你准备好 Node.js 运行环境（电脑里已经有 Node 22 以上的就直接用现成的，没有才下一份便携版）并把 orbloop 装好；装好之后先让你贴一把 DeepSeek 的 key，贴完才打开窗口。</p>
+    <p class="lead">要用的那把 key：先跟发件人（杨真贞）要，微信说一句就行，拿到再往下做，别装到一半再回头找。</p>
+  </div>
+
+  <h3>包里一共 5 个文件</h3>
+  <table class="files">
+    <thead><tr><th>文件</th><th>它干什么</th></tr></thead>
+    <tbody>
+      <tr><td><code>Start-Orbloop</code></td><td>双击用的入口（它的文件名后缀可能看不到）。</td></tr>
+      <tr><td><code>orbloop-trial</code></td><td>双击 Start-Orbloop 时会自动用它，别单独动。</td></tr>
+      <tr><td><code>解压后先读我.txt</code></td><td>解压后照着做的 1 到 6 步。</td></tr>
+      <tr><td><code>反馈打包</code></td><td>出问题时双击它。</td></tr>
+      <tr><td><code>collect-feedback</code></td><td>上一步双击后会自动用它，别单独动。</td></tr>
+    </tbody>
+  </table>
+
+  <h3>按这个顺序解压</h3>
+  <ol>
+    <li>右键点这个压缩包，选“全部解压缩”（英文版叫 Extract All），选一个位置，比如桌面，点解压。解压出来是一个文件夹，名字和压缩包一样，只是后面没有 .zip 后缀，5 个文件都在里面。不要在压缩包的预览窗口里直接双击里面的文件，那样它找不到放在一起的其他文件。</li>
+    <li>打开解压出来的“解压后先读我.txt”，按里面的 1 到 6 步做。</li>
+    <li>双击那个 <code>Start-Orbloop</code>。第一次双击时很可能弹出“Windows 已保护你的电脑”，点“更多信息”，再点“仍要运行”就行。从微信、网盘这类地方收到的、又没签名的程序，常常会这样，不是有病毒。</li>
+  </ol>
+
+  <div class="note">这个包里没有 <code>orbloop-guide.txt</code>。那份和这个压缩包一起发、放在同一个地方，是给两类人共用的，解压完再打开它看；不想看两份文字的话，往下照着这一页做也够。</div>
+</section>
+
+<!-- ===================== 2 · 包内 1–6 步 ===================== -->
+<section id="s2" class="only-bag">
+  <h2>解压之后，照着做这 6 步</h2>
+  <p class="sub"><span class="badge b-bag">用安装包的</span>读一遍 3 分钟左右；真正装好还要再等几分钟（下载 Node 和 orbloop），屏幕会一直滚，别关窗口。内容与包里 <code>解压后先读我.txt</code> 基本一致</p>
+
+  <div class="card step">
+    <h3>0 · 什么人需要用这个包</h3>
+    <ul>
+      <li>它只做一件事：在你自己的 Windows 电脑上，从零装一份能跑的 orbloop，装好之后让你贴一把 key，贴完直接打开窗口。主要落在两个文件夹里，不动你电脑里别的程序；另外 npm 会在 <code>%LOCALAPPDATA%\npm-cache</code> 留一份下载缓存（<code>%LOCALAPPDATA%</code> 是 Windows 放本机程序数据的目录），不影响电脑，删不删都行。</li>
+      <li>需要：一台 Windows 10 或 11 的电脑，想在上面用 orbloop，但不会自己装 Node、不会敲 npm 的人（Node 是个运行环境，orbloop 靠它跑起来；npm 是跟着 Node 一起来的装包工具——这两样这个包都会自己处理，你不用管）——这个包替你装好、贴完 key 就打开窗口。</li>
+      <li>不需要：自己会装的人（<code>npm i -g orbloop</code> 一条命令就行，不用下这个包）。</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h3>1 · 确认文件都在同一个文件夹里</h3>
+    <p>确认解压出来的 5 个文件都在同一个文件夹里（还没解压的话，照包外那份“read-me-first.txt”做；别在压缩包预览里直接双击）。</p>
+  </div>
+
+  <div class="card step">
+    <h3>2 · 双击 Start-Orbloop</h3>
+    <p>双击 <code>Start-Orbloop</code>（文件夹里看到的名字可能只是“Start-Orbloop”，后面没有后缀——你的电脑把后缀藏起来了，图标像一个小齿轮加黑窗口的那个就是它）。</p>
+    <ul>
+      <li>第一次会自动准备好 Node（就是上面说的那个运行环境：电脑里已经有 Node 22 以上的就直接用现成的，没有才下一份便携版，不装进你系统里）并安装 orbloop（第一次要几分钟，网络慢会更久）。</li>
+      <li>这一段会一直滚一些英文和下载地址，滚动说明它在干活，别关窗口，等它出 <code>[OK]</code>。</li>
+      <li>不需要管理员权限，也不会改动你电脑里已有的 Node。</li>
+      <li>双击时如果弹出“Windows 已保护你的电脑”或“此文件来自其他计算机，可能被阻止”，点“更多信息”，再点“仍要运行”。这是从微信、网盘收文件的正常提示，不是有病毒。</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h3>3 · 粘贴一个 DeepSeek API key</h3>
+    <p>第一次会让你粘贴一个 DeepSeek API key（一段 sk- 开头的字符串，作用像密码：调模型时用它认你的账户、按用量扣钱）：</p>
+    <ul>
+      <li>最省事：直接在微信找杨真贞要一把，拿到后贴进黑窗口就行，不用注册、不用充值、不用实名。</li>
+      <li>想自己申请：它会自动打开申请页面；申请页面要用手机号或微信登录（登录即注册），在“API Keys”里点创建，key 只显示一次，复制下来；调用要账户里有余额，充值前要做实名认证。按钮叫什么以页面当时写的为准。</li>
+      <li>申请完把 key（sk- 开头）复制下来，回到黑色窗口、按鼠标右键粘贴（Ctrl+V 在这里经常没反应，不是坏了），然后按回车（输入不显示）。</li>
+      <li>key 只保存在 <code>%USERPROFILE%\OrbloopTrial\.env</code>（一个纯文本小文件，里面就一行“名字=key”，别改名、别发给别人）。</li>
+      <li>只收 DeepSeek 的 key；OpenAI、SiliconFlow、智谱这些别家的 key 粘进来跑不起来（它会一律按 DeepSeek 的 key 用）。想换成别家见本节最后一条；这个包只替你把 DeepSeek 配好。</li>
+      <li>这把 key 是你自己申请的、还是杨真贞给的，自己记着：前者余额自己充、花的钱找杨真贞报销（只报 12 月 29、30、31 日这三天产生的费用）；后者余额用完就回来告诉杨真贞，由杨真贞去充。</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h3>4 · 看到 ◇ You &gt; 之后，试一句</h3>
+    <p>看到 <code>◇ You &gt;</code> 之后，窗口里会打出以“试试：”开头的一行，照那句打进去就行（窗口里那几行英文不用管；它弹 ⚠ Allow 时按 y 即可）：</p>
+    <pre><code>做一个单文件记账网页，双击就能打开</code></pre>
+    <p>它可能连弹几次 Allow，每次都按 y；它想和写的时候屏幕上会静一会儿，那是在干活，不是卡死。</p>
+    <p>它写出来的文件在 <code>%USERPROFILE%\OrbloopTrial</code> 这个文件夹里。按 Win+R，粘贴这个路径后回车，就能看到刚写出来的文件，一般是 .html 结尾，双击打开。用安装包启动的，工作位置就是这一个文件夹：别给它改名，也别挪到别处。改了名或挪走以后，下次启动会在原路径重新建一个空文件夹，之前写的东西它就不显示了（那些文件还在，只是不在它的工作区里）。要用自己的文件夹，就不能用这个包：先装 Node.js（22 以上），再敲 <code>npm i -g orbloop</code>，然后在你自己的文件夹里启动 <code>orbloop</code>。</p>
+  </div>
+
+  <div class="card step">
+    <h3>5 · 想退出</h3>
+    <p>输入 <code>/exit</code> 后回车。退出后窗口不会自己关，屏幕上会剩一行“请按任意键继续. . .”，按一下任意键（或点右上角叉）才真正关掉。</p>
+  </div>
+
+  <div class="card step">
+    <h3>6 · 全程要联网</h3>
+    <p>全程要联网（下载 Node、装 orbloop、调用模型都靠它），断网会卡在第 1 步或第 2 步。</p>
+  </div>
+
+  <h3>试用文件放在哪、怎么清理</h3>
+  <ul>
+    <li>你的试用文件夹：<code>%USERPROFILE%\OrbloopTrial</code>（它写出来的文件、还有 .env 都在这儿）</li>
+    <li>运行环境：<code>%LOCALAPPDATA%\OrbloopTrial</code>（装的 orbloop、trial.log 都在这儿）</li>
+    <li>清理：先把你放在 <code>%USERPROFILE%\OrbloopTrial</code> 里自己做的文件另存到自己想要的地方，再把这两个文件夹删掉；<code>%LOCALAPPDATA%\npm-cache</code> 那份下载缓存删不删都行。</li>
+
+  </ul>
+  <div class="note">不要把 .env 发给别人，也不要把 key 发到公开群里。</div>
+   <h3>出错了或窗口闪退</h3>
+  <ul>
+    <li>重新双击一次，让它跑到出错那一步；还不行就把 <code>trial.log</code> 和截图发给你的其他 AI 助手或者杨真贞。</li>
+    <li>也可以双击“反馈打包”（名字后面可能看不到后缀）：它会把日志和环境信息打包成一个 zip 放在桌面，文件名是 <code>orbloop反馈-日期时间.zip</code>，把那个 zip 一起发过去就行。包里是五样：<code>信息.txt</code>（系统版本、PowerShell 版本、两个目录的路径、Node 和 orbloop 各是什么版本、key 设没设——只记“设了”或“没设”，不记值）、安装日志 <code>install.log</code>、运行记录 <code>trial.log</code>（每次运行自动写的，闪退也留得下来）、会话日志（<code>transcript.jsonl</code> 这类，里面是你和它的对话）、还有 <code>view.log</code>（它查 orbloop 版本那一次命令的输出，里面带本机上的一些路径）。<code>.env</code> 和 <code>config.yaml</code> 不会被装进去；不过对话日志里可能夹着你当时贴进去的内容，发之前先自己扫一眼，不想给的内容先删掉。</li>
+  </ul>
+</section>
+
+<!-- ===================== 3 · 怎么装 ===================== -->
+<section id="s3" class="only-self">
+  <h2>怎么装、在哪里跑</h2>
+  <p class="sub"><span class="badge b-bag">用安装包的</span>这一节整节跳过，从下面“卡在 key 上”那一节往下看；会自己装的人往下读</p>
+
+  <h3>第一步 · 先看版本</h3>
+  <p>打开命令行（开始菜单里搜 PowerShell，打开那个黑窗口就行），敲 <code>node -v</code>，看是不是 v22 或更高。不是的话，去 nodejs.org 下 LTS（长期支持版，官网上标着 LTS 的那个）的 Windows 安装包，装完把窗口关掉重开，再敲一次 <code>node -v</code> 确认是 v22 或更高。</p>
+
+  <h3>第二步 · 装它</h3>
+  <pre><code>npm i -g orbloop</code></pre>
+  <ul>
+    <li>报权限不够（EPERM、EACCES）或者中途失败：别自己去改系统权限，把窗口里的报错贴给你平时用的 AI。</li>
+    <li>第一次下载要等一会儿，几十秒到几分钟都算正常；超过几分钟屏幕上一点动静都没有，把命令换成下面这条再试一次（国内镜像源，下载会快一些）：</li>
+  </ul>
+  <pre><code>npm i -g orbloop --registry=https://registry.npmmirror.com</code></pre>
+  <p>镜像站有时比官方慢一版，今天给的是 1.25.13；装完看第一行，版本不是 v1.25.14 就换成官方源再装一遍：<code>npm i -g orbloop --registry=https://registry.npmjs.org</code>。</p>
+
+  <h3>第三步 · 先 cd 到要它干活的目录再启动</h3>
+  <p>路径里有空格或中文就用引号括起来，例如 <code>cd "C:\Users\你\Desktop\我的项目"</code>，然后敲 <code>orbloop</code>。工作区就是启动目录，在别处启动它会把那里当项目根。</p>
+
+  <h3>不想装到全局</h3>
+  <p>第二步可以换成 <code>npx orbloop</code>，效果一样，只是每次启动要临时取一次包、会慢一点。另外，敲 <code>orbloop</code> 要是报“不是内部或外部命令”，就是装到的那个目录不在 PATH 里（PATH 是系统找命令时按顺序查的那串目录）——把报错贴给你平时用的 AI，或者改用 <code>npx orbloop</code>。</p>
+
+  <h3>会话记录和记忆存在哪</h3>
+  <ul>
+    <li>双击安装包装的：<code>%LOCALAPPDATA%\OrbloopTrial\data</code></li>
+    <li>自己 npm 装的：<code>C:\Users\你\.orbloop</code></li>
+    <li>删掉工作区那个文件夹，不会把这些一起删掉。</li>
+  </ul>
+
+  <p>如果你不会自己装、想让那个压缩包替你装：先看“read-me-first.txt”那一份，照它解压、双击里面那个开始用的；装好之后，回到“卡在 key 上”那一节接着看。</p>
+</section>
+
+<!-- ===================== 4 · key ===================== -->
+<section id="s4">
+  <h2>第一次打开会卡在 key 上，这不是坏了</h2>
+  <ul>
+    <li class="li-bag"><span class="badge b-bag">用安装包的</span>第一次双击时它先把 Node 和 orbloop 装好，装完才停下来让你粘贴一把 key（下面讲的就是这把 key 从哪来、怎么设）；几分钟下载期间别关窗口。设过一次它就会记住，以后不再问。</li>
+    <li class="li-self"><span class="badge b-self">自己装的</span>刚装完第一次启动，如果还没配 key，它不会进聊天界面。</li>
+  </ul>
+  <p>自己 npm 装的、还没配 key 时，它不进聊天界面，屏幕上是这几行（双击安装包的人看不到这几行：黑色窗口里会直接让你粘贴 key）：</p>
+  <pre><code>✕ 还没设置访问密钥（API key），启动停在这里
+· 原因：模型调用要靠它确认身份，环境变量和 .env 里都没有
+· 下一步：四选一，先把 sk-你的密钥换成你自己的密钥，设好后重新运行</code></pre>
+  <ul>
+    <li>它自己会列出四种设置方式：PowerShell 的 <code>$env:</code> 一行、CMD 的 <code>set</code> 一行、<code>setx</code> 长期生效，或者在项目里建 <code>.env</code> 写一行（这个 <code>.env</code> 要建在你 cd 进去的那个目录里，换个目录启动还得再建一份）。前两条设的是环境变量（系统给程序传的参数），只对当前窗口有效，关掉窗口就没了。</li>
+    <li>不想自己注册：直接在微信找杨真贞要一把；拿到后按上面“在项目里建 .env 写一行”那一条设进去就行，这个 key 不用充值、不用实名。</li>
+    <li>默认只配了 DeepSeek 一家（api.deepseek.com）。想用别家（硅基流动、Moonshot 这类 OpenAI 兼容服务），光设环境变量不够，还要在 <code>config.yaml</code> 的 <code>providers</code>（服务商列表，每一项是一个模型提供方）里补一项再重新运行：双击安装包装的，这个文件是 <code>%LOCALAPPDATA%\OrbloopTrial\data\config.yaml</code>；自己 npm 装的，是 <code>C:\Users\你\.orbloop\config.yaml</code>。它一开始不存在，要自己建，每一项得写全 name、type、baseUrl、apiKey、models 五项（apiKey 那一行不能省，漏了会直接看到一行以 Fatal 开头的英文报错），照下面这个样子写：</li>
+  </ul>
+
+  <pre><code>providers:
+  - name: siliconflow
+    type: openai
+    baseUrl: https://api.siliconflow.cn/v1
+    apiKey: ${SILICONFLOW_API_KEY}
+    models: [填服务商文档里的模型名]</code></pre>
+  <p>缺服务商的时候它不一定会在屏幕上把该补的几行印出来，别等它提示；自己也补不上，就把这段贴给你平时用的 AI，让它按你的服务商改。</p>
+</section>
+
+<!-- ===================== 5 · 窗口 ===================== -->
+<section id="s5">
+  <h2>第一次打开它的窗口，这些行是什么</h2>
+  <p class="lead">首屏一共就四行：两行 banner（品牌名那行、说明那行）、一行状态行、一行“试试”，然后空一行，下面接 ◇ You &gt; 那一行；权限、工具数、版本检查都不在首屏，要看就敲 <code>/status</code>。下表把首屏和之后会冒出来的行都列了。</p>
+  <table class="files">
+    <thead><tr><th>屏幕上</th><th>它在说什么</th></tr></thead>
+    <tbody>
+      <tr><td>顶上第一行</td><td><code>◉ OrbLoop v1.25.14</code>：前面那个圆点只是它的标记，<code>OrbLoop</code> 后面颜色淡一点的是版本号。具体数字以你屏幕上为准。</td></tr>
+      <tr><td>顶上第二行</td><td><code>local-first coding agent · terminal + desktop</code>：它的一句话说明，看一眼就行。</td></tr>
+      <tr><td>圆点、· 变成别的样子</td><td>控制台印不出 <code>◉</code> 和 <code>·</code> 时它自己会换：老的代码页显示成 <code>◆ OrbLoop v1.25.14</code>；<code>TERM=dumb</code> 这类更简陋的环境整行变成纯文本 <code>orbloop v1.25.14</code>，分隔符变成 <code>|</code>。正常现象，不用你设什么。</td></tr>
+      <tr><td>当前工作区</td><td>一行状态行：<code>当前工作区：D:\…\我的项目  ·  DeepSeek · deepseek-v4-pro</code>。前半是你 cd 进去的那个目录，路径太长时只省略中间，最后一级目录始终看得见，完整路径敲 <code>/status</code> 看。后半是供应商和模型。它默认在这个目录里干活；但跑命令的时候仍可能碰到别的地方，看到 <code>⚠ Allow</code> 的时候，可以看清它要动的路径再按 y。用安装包的，这里是 <code>C:\Users\你\OrbloopTrial</code>。</td></tr>
+      <tr><td>试试：…</td><td>首屏只有这一行建议，内容是它按目录里有什么挑的一句。目录是空的，给的是“做一个单文件记账网页，双击就能打开”；有入口文件（<code>package.json</code> 这类），换成“解释这个项目的入口、依赖和启动方式”；有一堆文件但没有入口文件，就是“先看看这个目录里都有什么”。它不是报错，照它说的打进去或者问别的都行。用安装包的看到的是第一句，因为它启动前写的 <code>.env</code> 不算项目文件，那里算空目录。</td></tr>
+      <tr><td>/status</td><td>首屏把这些收起来了，敲 <code>/status</code> 回车就按顺序打印六行。第一行 Status。第二行工作区，完整路径，不省略。第三行模型，例如 <code>DeepSeek · deepseek-v4-pro · Worker · deepseek-v4-flash</code>，前面那个负责拆解和安排，后面那个负责一步一步执行，你不用管。第四行权限，<code>ask</code> 就是每次写文件、跑命令都先问你，另有 <code>accept-edits</code>、<code>bypass</code> 两档。第五行工具，屏幕上长这样：<code>工具：&lt;数字&gt; built-in · Skills 0 installed · Project 1 files</code>，从左到右是工具数、已装技能数、它在这个工作区看到的文件数；用安装包看到的 1 是它写进去的 <code>.env</code>，<code>0 installed</code> 表示没另装技能，内置工具够用。第六行会话，会话号 · 实例名 · 版本号；官方发了新版时，这一行末尾会多一句提示，写法随版本变，看意思就行。这些数字会随版本和工作区变，看意思就行。</td></tr>
+      <tr><td>↑ v1.25.15 可用</td><td>只是提醒官方发了更新的版本：它不再印在启动那几行里，只在底下状态栏末尾或 <code>/status</code> 里出现，不用管；双击安装包的人每次启动都会顺手装一遍最新的。</td></tr>
+      <tr><td>◇ You &gt;</td><td>轮到你了，直接用中文说要它做什么。</td></tr>
+      <tr><td>◎ [idle] ░░░░░░░░░░</td><td>它在待命；那串方块不是进度条，是上下文（它这一轮要带上多少字）的占用条，方块会随着对话变长一点点变成实心，满了它会自己压缩，不用管。</td></tr>
+      <tr><td>Saved · orbloop continue 2xxxxxxx-…</td><td>退出时出现：这次对话已经存下；想接着上次，就照它给的那一行敲（<code>orbloop continue</code> 后面跟它给的编号）。双击安装包的这版没把 orbloop 挂进系统的 PATH，要在命令行先 <code>cd %LOCALAPPDATA%\OrbloopTrial\prefix</code> 再敲；嫌麻烦就放着不管，下次双击 Start-Orbloop 会开一段新对话。</td></tr>
+      <tr><td>⧗ turn: 123456 tokens</td><td>这一轮大概用掉多少字（算上给它的说明和它的回答）。只是个参考数，不用管它。有时还会多一行 ⧗ prefix cache: 命中数/总数（百分比）：这是缓存命中的统计，数字大说明前面的内容被复用了，同样是参考，不用管。</td></tr>
+      <tr><td>/exit</td><td>想退出：输入 <code>/exit</code> 后回车。退出后窗口不会自己关，屏幕上会剩一行“请按任意键继续. . .”，按一下任意键（或点右上角叉）才真正关掉。</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ===================== 6 · Allow ===================== -->
+<section id="s6">
+  <h2>它问你“Allow”的时候怎么回</h2>
+  <ul>
+    <li>它要改文件、跑命令之前会停下来问一次：屏幕上出现一行 <code>⚠ Allow</code>，后面跟工具名和一个问号，再下面是它要传进去的内容。看清路径再按 y。</li>
+    <li>下面那行是四个键：<code>y</code> 只允许这一次；<code>a</code> 这个会话里都允许这个工具；<code>A</code> 这个会话里全部允许；<code>n</code> 拒绝。</li>
+    <li>按一个字母就行，不用按回车。</li>
+    <li>不确定的时候，你可以先看清它要动什么、要跑什么再决定；按 <code>n</code> 它会收到拒绝，换别的办法再来。</li>
+    <li>它觉得某条命令有风险时，只给 <code>y</code> 或 <code>n</code> 这两个键，而且每次都重新问。</li>
+  </ul>
+</section>
+
+<!-- ===================== 7 · 留意 ===================== -->
+<section id="s7">
+  <h2>要留意这三类</h2>
+  <p>先知道基准，才知道什么叫不对劲。基准是：默认每次写文件、跑命令它都会先问一遍。</p>
+  <ol>
+    <li>它该问却没问、或该拒绝却放行的时刻（尤其是写文件、跑命令时的路径）；</li>
+    <li>哪些操作明显慢、卡住、或要你反复确认到烦；</li>
+    <li>一句“我不会再开第二次”的真实理由——这条说实话最有价值，比夸它有用得多。</li>
+  </ol>
+</section>
+
+<!-- ===================== 8 · 报错 ===================== -->
+<section id="s8">
+  <h2>它报错时怎么读</h2>
+  <table class="files">
+    <thead><tr><th>屏幕上的错</th><th>它是什么意思、你该怎么办</th></tr></thead>
+    <tbody>
+      <tr><td>HTTP 401 / 403（认证失败）</td><td>key 不对、过期，或者没有这个模型的权限。屏幕下面会给一条 <code>→ /switch</code>，敲它回车能打开模型配置页，把 key 重新填一遍；也可以重新拿一把对得上服务商的 key。</td></tr>
+      <tr><td>HTTP 402（余额不足）</td><td>key 背后的账户没钱了。<br>· key 是你自己申请的：自己充值；花的钱找杨真贞报销（只报 12 月 29、30、31 日这三天产生的费用）。<br>· key 是杨真贞给的：回来告诉杨真贞没钱了，由杨真贞去充。</td></tr>
+      <tr><td>HTTP 429（被限流）</td><td>短时间请求太多，等几十秒再来。</td></tr>
+      <tr><td>HTTP 404（模型名对不上）</td><td>配置里的模型名或接口地址（base URL）有一个写错了。</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ===================== 9 · 留证据 ===================== -->
+<section id="s9">
+  <h2>出问题怎么留证据</h2>
+  <ul>
+    <li><span class="badge b-bag">用安装包的</span>每次双击 <code>Start-Orbloop</code> 都会自动记一份运行过程，文件在 <code>%LOCALAPPDATA%\OrbloopTrial\trial.log</code>；黑窗口最后一行也会把这个路径打出来（<code>[log]</code> 后面那段）。窗口一闪就关、来不及截图或复制，就把这个 <code>trial.log</code> 发过来。</li>
+    <li>报错那几行可以用鼠标选住、右键复制下来（窗口别关，关了可能就没了）。</li>
+    <li>先贴给你平时用的那个 AI；它也没给出能用的办法，再发杨真贞。</li>
+    <li>窗口一闪就关、来不及复制：双击了安装包的，再双击一次 <code>Start-Orbloop</code>、别关窗口，让它跑到出错那一步；自己装的，按 Win+R、输入 <code>powershell</code> 回车，在黑窗口里敲 <code>orbloop</code> 回车。</li>
+    <li><code>.env</code> 文件和 key 不要贴出去。</li>
+  </ul>
+</section>
+
+<!-- ===================== 10 · 下次与更新 ===================== -->
+<section id="s10">
+  <h2>下次再打开、想更新</h2>
+  <h3>下次再打开</h3>
+  <ul>
+    <li class="li-bag"><span class="badge b-bag">用安装包的</span>再双击一次 <code>Start-Orbloop</code>，它会直接开窗口。</li>
+    <li class="li-self"><span class="badge b-self">自己装的</span>打开命令行，cd 到你要它干活的目录，敲 <code>orbloop</code>。</li>
+  </ul>
+  <h3>想更新到新版</h3>
+  <ul>
+    <li class="li-self"><span class="badge b-self">自己装的</span>跟装的时候一样敲 <code>npm i -g orbloop</code>，会装成线上最新版，装完重新启动就生效。</li>
+    <li class="li-bag"><span class="badge b-bag">用安装包的</span>每次双击 <code>Start-Orbloop</code> 都会顺手装一遍最新的，要联网，会等几秒到几十秒，不用管。</li>
+  </ul>
+</section>
+
+<!-- ===================== 11 · 删干净 ===================== -->
+<section id="s11">
+  <h2>不用了怎么删干净</h2>
+  <ul>
+    <li class="li-bag"><span class="badge b-bag">用安装包的</span>先把你放在 <code>%USERPROFILE%\OrbloopTrial</code> 里的文件另存到自己想要的地方，再删掉 <code>%LOCALAPPDATA%\OrbloopTrial</code> 和 <code>%USERPROFILE%\OrbloopTrial</code> 这两个文件夹。</li>
+    <li class="li-self"><span class="badge b-self">自己装的</span>敲 <code>npm uninstall -g orbloop</code>，再删掉 <code>C:\Users\你\.orbloop</code>（会话记录和记忆都在里面，删了就没了）。打不开这个路径的话，按 Win+R、在里面输入 <code>C:\Users\你\.orbloop</code> 回车。</li>
+  </ul>
+</section>
+
+<p class="end">这一页与随包发的“read-me-first.txt”“orbloop-guide.txt”内容一致，只是排版不同。两边有出入时，以那两份 txt 为准。说明更新日期 2026-12-29。</p>
+
+</main>
+</div>
+
+</body>
+</html>
