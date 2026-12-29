@@ -1,6 +1,8 @@
-# OrbLoop
+# orbloop-trial
 
-OrbLoop 是一个在自己电脑的命令行里干活的 AI 编程助手：能读你的代码、按你说的跑命令、改文件，每次动手前先问你同不同意。这个仓库放 OrbLoop 的安装包和说明，内容按 Windows 10 或 11 写。
+这个仓库放 OrbLoop 在 Windows 上的安装包和说明，发给别人的那几份文件都从这里取，内容按 Windows 10 或 11 写。
+
+OrbLoop 本身是什么、源码在哪：见主仓库 <https://github.com/zhi-zhi-z/orbloop>。
 
 ## 怎么开始
 
