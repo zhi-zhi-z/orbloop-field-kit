@@ -1,12 +1,12 @@
-# OrbLoop 试用包
+# OrbLoop
 
-OrbLoop 是一个在自己电脑的命令行里干活的 AI 编程助手：能读你的代码、按你说的跑命令、改文件，每次动手前先问你同不同意。这个仓库放的是给试用的人用的安装包和说明，内容按 Windows 10 或 11 写。
+OrbLoop 是一个在自己电脑的命令行里干活的 AI 编程助手：能读你的代码、按你说的跑命令、改文件，每次动手前先问你同不同意。这个仓库放 OrbLoop 的安装包和说明，内容按 Windows 10 或 11 写。
 
-## 先认自己属于哪一类
+## 怎么开始
 
-- 会自己敲 npm：不用下载安装包，看 [orbloop-guide.txt](orbloop-guide.txt) 里“怎么装、在哪里跑”那一节。
-- 不会自己装：下载 orbloop-trial-setup.zip，解压之前看 [read-me-first.txt](read-me-first.txt)，解压后照包里“解压后先读我.txt”的 1 到 6 步做。
-- 拿不准自己算哪类：打开[网页版说明](https://zhi-zhi-z.github.io/orbloop-trial/)，页面上有三颗按钮，按自己的情况点一颗。
+- 要自己敲 npm 装：看 [orbloop-guide.txt](orbloop-guide.txt) 里“怎么装、在哪里跑”那一节。
+- 要用安装包：下载 orbloop-trial-setup.zip，解压之前看 [read-me-first.txt](read-me-first.txt)，解压后照包里“解压后先读我.txt”的 1 到 6 步做。
+- 想先看全貌：打开[网页版说明](https://zhi-zhi-z.github.io/orbloop-trial/)，页面上有三颗按钮，点一颗就只看对应内容。
 
 ## 下载
 
