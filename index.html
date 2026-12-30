@@ -144,7 +144,7 @@
       <tr><td><code>Start-Orbloop</code></td><td>双击用的入口（它的文件名后缀可能看不到）。</td></tr>
       <tr><td><code>orbloop-trial</code></td><td>双击 Start-Orbloop 时会自动用它，别单独动。</td></tr>
       <tr><td><code>解压后先读我.txt</code></td><td>解压后照着做的 1 到 6 步。</td></tr>
-      <tr><td><code>反馈打包</code></td><td>出问题时双击它。</td></tr>
+      <tr><td><code>反馈打包</code></td><td>出问题时双击它；打好的 zip 就在电脑桌面上，窗口最后一行会打出完整路径（桌面挪到别的盘也一样）。</td></tr>
       <tr><td><code>collect-feedback</code></td><td>上一步双击后会自动用它，别单独动。</td></tr>
     </tbody>
   </table>
@@ -231,7 +231,7 @@
    <h3>出错了或窗口闪退</h3>
   <ul>
     <li>重新双击一次，让它跑到出错那一步；还不行就把 <code>trial.log</code> 和截图发给你的其他 AI 助手或者杨真贞。</li>
-    <li>也可以双击“反馈打包”（名字后面可能看不到后缀）：它会把日志和环境信息打包成一个 zip 放在桌面，文件名是 <code>orbloop反馈-日期时间.zip</code>，把那个 zip 一起发过去就行。包里是五样：<code>信息.txt</code>（系统版本、PowerShell 版本、两个目录的路径、Node 和 orbloop 各是什么版本、key 设没设——只记“设了”或“没设”，不记值）、安装日志 <code>install.log</code>、运行记录 <code>trial.log</code>（每次运行自动写的，闪退也留得下来）、会话日志（<code>transcript.jsonl</code> 这类，里面是你和它的对话）、还有 <code>view.log</code>（它查 orbloop 版本那一次命令的输出，里面带本机上的一些路径）。<code>.env</code> 和 <code>config.yaml</code> 不会被装进去；不过对话日志里可能夹着你当时贴进去的内容，发之前先自己扫一眼，不想给的内容先删掉。</li>
+    <li>也可以双击“反馈打包”（名字后面可能看不到后缀）：它会把日志和环境信息打包成一个 zip 放在桌面，文件名是 <code>orbloop反馈-日期时间.zip</code>，把那个 zip 一起发过去就行。（打包完窗口最后一行会打出完整路径，形如 <code>打包完成：C:\Users\你的用户名\Desktop\orbloop反馈-日期时间.zip</code>；这个 zip 就落在你电脑的桌面上，桌面挪到别的盘也照样是桌面，桌面图标太多找不到就照那行路径去翻。）包里是五样：<code>信息.txt</code>（系统版本、PowerShell 版本、两个目录的路径、Node 和 orbloop 各是什么版本、key 设没设——只记“设了”或“没设”，不记值）、安装日志 <code>install.log</code>、运行记录 <code>trial.log</code>（每次运行自动写的，闪退也留得下来）、会话日志（<code>transcript.jsonl</code> 这类，里面是你和它的对话）、还有 <code>view.log</code>（它查 orbloop 版本那一次命令的输出，里面带本机上的一些路径）。<code>.env</code> 和 <code>config.yaml</code> 不会被装进去；不过对话日志里可能夹着你当时贴进去的内容，发之前先自己扫一眼，不想给的内容先删掉。</li>
   </ul>
 </section>
 
