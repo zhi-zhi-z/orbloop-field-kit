@@ -1,15 +1,15 @@
 # orbloop-trial
 
-这个仓库放 OrbLoop 的 Windows 安装包和三份说明，内容按 Windows 10 或 11 写。OrbLoop 本身是什么、源码在哪：<https://github.com/zhi-zhi-z/orbloop>。
+这个仓库放一套 Windows 脚本，作用是替不会自己装的人把 orbloop 装上，另有三份说明，内容按 Windows 10 或 11 写。这里没有 orbloop 本体：orbloop 是 npm 上的一个程序包，脚本双击时才从 npm 下载安装；跑起来的也是从 npm 装的那份，不是仓库里的脚本。OrbLoop 本身是什么、源码在哪：<https://github.com/zhi-zhi-z/orbloop>。
 
-## 安装包
+## 安装包（zip 里是安装脚本，不是 orbloop 本体）
 
 - 最新：[orbloop-trial-setup.zip](https://github.com/zhi-zhi-z/orbloop-trial/releases/latest/download/orbloop-trial-setup.zip)
 - 历史版本：[releases](https://github.com/zhi-zhi-z/orbloop-trial/releases)
 
 安装包只放在 release 里，仓库里不存这个文件。第一次双击包里的“Start-Orbloop”，它先把 Node.js 和 orbloop 装好，要等几分钟，中途别关窗口。
 
-包内 5 个文件：
+包内 5 个文件，都是脚本和说明，没有 orbloop 程序：
 
 - `Start-Orbloop`：双击用的入口，装 Node.js 和 orbloop 都靠它。
 - `orbloop-trial`：双击 Start-Orbloop 时自动用它，不用单独动。
