@@ -21,7 +21,7 @@
 
 - [read-me-first.txt](read-me-first.txt)：解压之前看。讲包里有什么、按什么顺序解压、第一次双击会弹什么提示。
 - [orbloop-guide.txt](orbloop-guide.txt)：装和用。从 npm 怎么装、在哪个目录启动，到第一次打开要填的 key、窗口首屏每一行的意思、`/status` 的六行、怎么退出。两种装法都适用。
-- [index.html](index.html)：网页版说明，网址 <https://zhi-zhi-z.github.io/orbloop-trial/>。read-me-first.txt、orbloop-guide.txt 和包里那 6 步的内容收在一页，页面上三颗按钮，点一颗只看对应那段。
+- [index.html](index.html)：全部说明合成一页（网页版），网址 <https://zhi-zhi-z.github.io/orbloop-trial/>。read-me-first.txt、orbloop-guide.txt 和包里那 6 步的内容收在一页，页面上三颗按钮，点一颗只看对应那段。
 
 自己敲 npm 装的，装法和启动目录在 orbloop-guide.txt 的“怎么装、在哪里跑”那一节；用安装包的，从 read-me-first.txt 开始。
 
