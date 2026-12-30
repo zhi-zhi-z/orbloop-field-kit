@@ -42,3 +42,7 @@
 ## 换新版本
 
 发新版时替换 release 里的脚本包，下载地址不变。
+
+## 许可
+
+MIT，见 [LICENSE](LICENSE)。
