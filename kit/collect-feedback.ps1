@@ -42,6 +42,8 @@ $script:HomePrefixPatterns = @(
   '[A-Za-z]:[\\/][Uu]sers[\\/][^\\/\s]+'
   '/mnt/[A-Za-z]/[Uu]sers/[^/\s]+'
   '/[A-Za-z]/[Uu]sers/[^/\s]+'
+  # JSON 里的路径是转义过的（C:\\Users\\name）：不单列这一条，摘要 JSON 与 raw_*.json 就会漏。
+  '[A-Za-z]:[\\/]{2}[Uu]sers[\\/]{2}[^\\/\s]+'
   '%USERPROFILE%'
   '~(?=[\\/\s]|$)'
 )
@@ -75,17 +77,22 @@ function Test-CredentialHit([string]$text) {
   return $false
 }
 
+function ConvertTo-HomePath([string]$text) {
+  foreach ($p in $script:HomePrefixPatterns) {
+    $text = [System.Text.RegularExpressions.Regex]::Replace($text, $p, '<home>', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+  }
+  return $text
+}
+
 function Invoke-SanitizeStaged([string]$dir) {
   $excluded = @()
+  $textExtensions = @('.log', '.jsonl', '.txt', '.json', '.yaml', '.yml', '.env', '.toml', '.ini')
   $files = Get-ChildItem -LiteralPath $dir -Recurse -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.Extension -eq '.log' -or $_.Extension -eq '.jsonl' -or $_.Extension -eq '.txt' -or $_.Extension -eq '.json' }
+    Where-Object { $textExtensions -contains $_.Extension -or $_.Name -like '.env*' }
   foreach ($f in $files) {
     try {
       $read = Read-TextWithEncoding $f.FullName
-      $text = $read.Text
-      foreach ($p in $script:HomePrefixPatterns) {
-        $text = [System.Text.RegularExpressions.Regex]::Replace($text, $p, '<home>', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
-      }
+      $text = ConvertTo-HomePath $read.Text
       if (Test-CredentialHit $text) {
         Remove-Item -LiteralPath $f.FullName -Force
         $excluded += $f.Name
@@ -415,7 +422,8 @@ function Main {
     $entry = [ordered]@{
       label = $r.Label
       kind = $r.Kind
-      path = $r.Path
+      # roots[].path 是整条绝对路径：写进 manifest 之前先归一化，别等脱敏（脱敏跑在 manifest 之前）。
+      path = (ConvertTo-HomePath $r.Path)
       exists = $exists
       filesSeen = $art.Total
       transcripts = @($art.Transcripts).Count
@@ -483,11 +491,11 @@ function Main {
   $info += "key 状态：$(Get-KeyState (Join-Path $script:Workspace '.env'))"
   $info += ""
   $info += "这个包里有什么："
-  $info += "- transcripts.json：每个会话的事件类型、工具名、成功/失败、耗时、token 数；不含对话正文、不含原始工具参数。"
+  $info += "- transcripts.json：每个会话的事件类型、工具名、成功/失败、耗时、token 数；不含对话正文、不含原始工具参数。工具调用失败时会额外留一个 errorHead（来源是那条 TOOL_RESULT 的输出首行，截断到 160 字），这是定位问题要的证据。"
   $info += "- projects.json：文件数、总行数、语言分布、符号数、依赖数、入口数、是否有 git；不含 projectRoot、文件路径、分支与提交原文。"
   $info += "- recipes.json：每个技能的 slug、名字/标题长度、步数、每步正文长度与是否为空、是否命中 48 字截断、括号是否平衡、工具名；不含技能正文。"
-  $info += "- logs/：启动器自己的安装日志与运行日志（install-*.log / launcher-*.log / run-*.log / view-*.log，每类按运行时间各一份）。"
-  $info += "- manifest.json：实际扫了哪些根、每个根多少文件、哪些根不存在、哪些字段被省略。"
+  $info += "- logs/：启动器自己的安装日志与运行日志（install-*.log / launcher-*.log / run-*.log / view-*.log，每类按运行时间各一份）。这几份是日志原文（没有做结构摘要），大文件只保留最后 200 行。"
+  $info += "- manifest.json：实际扫了哪些根、每个根多少文件、哪些根不存在、哪些字段被省略；roots[].path 里的家目录前缀已归一化成 <home>。"
   $info += "- .env、key、token 永不收；发现疑似凭据的文本文件会被整份剔除，并在下面说明。"
   if ($DeepDebug) {
     $info += "- 本次选了 deep-debug：raw_* 目录里是原始会话与元数据（含你自己的内容），发之前先自己看一遍。"
@@ -504,10 +512,7 @@ function Main {
     Write-Note ($which + '里含有像是密码/密钥的内容，为安全起见没有放进反馈包（其它内容都已正常打包，你不需要做任何事）')
   }
 
-  $infoText = ($info -join "`n") + "`n"
-  foreach ($p in $script:HomePrefixPatterns) {
-    $infoText = [System.Text.RegularExpressions.Regex]::Replace($infoText, $p, '<home>', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
-  }
+  $infoText = ConvertTo-HomePath (($info -join "`n") + "`n")
   [System.IO.File]::WriteAllText((Join-Path $tmpDir '信息.txt'), $infoText, $script:Utf8NoBom)
 
   $manifest = [ordered]@{
@@ -518,10 +523,12 @@ function Main {
     fieldsOmittedByDefault = @(
       'transcript: message content（只留长度）',
       'transcript: 原始工具参数（只留长度）',
+      'transcript: TOOL_RESULT 的完整输出（只留长度；失败时另留 errorHead = 输出首行，截断到 160 字）',
       'project: projectRoot、files[].path、dependents 键',
       'project: gitBranch、gitRecentCommits 原文（只留条数）',
       'recipe: promptTemplate 与 description 正文（只留长度）',
       'workspace: 产物正文（只统计数量）',
+      'manifest: roots[].path 的家目录前缀（归一化成 <home>）',
       '.env 与密钥字段：永不收'
     )
     files = @(
@@ -604,7 +611,7 @@ function Main {
   Write-Host "   1. 你点了什么（哪个 .bat）"
   Write-Host "   2. 你看到什么（红字原话或截图；闪退来不及截的不用补，launcher-*.log 和 run-*.log 已经收进包里了）"
   Write-Host "   3. 你本来想让它干什么"
-  Write-Host " 包里只有结构摘要（事件类型、工具名、长度、token 数），没有对话正文，也没有 key。"
+  Write-Host " 包的主体是结构摘要（事件类型、工具名、长度、token 数）；另有按设计保留的两类原文：失败工具输出的首行（截断到 160 字）和启动器日志全文。没有对话正文，也没有 key。"
   Write-Host "============================================================" -ForegroundColor Cyan
   $script:ExitCode = 0
 }
