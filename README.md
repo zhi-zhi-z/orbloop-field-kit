@@ -8,7 +8,7 @@
 
 ---
 
-仓库里没有 orbloop 本体（它是 npm 上的包），只有替不会装 Node、不会敲 npm 的人把它装好、启动起来，并在出问题时把现场收回来的 Windows 脚本和说明。要求 Windows 10 或 11。第一次双击会自己准备 Node.js：电脑里已经有 Node 22 以上的就直接用现成的，没有才下一份便携版，不改动系统里已有的 Node。
+orbloop 是一个跑在终端里的 AI agent，产品本体是 npm 上的包。这个仓库里没有 orbloop 本体，只有替不会装 Node、不会敲 npm 的人把它装好、启动起来，并在出问题时把现场收回来的 Windows 脚本和说明。要求 Windows 10 或 11。第一次双击会自己准备 Node.js：电脑里已经有 Node 22 以上的就直接用现成的，没有才下一份便携版，不改动系统里已有的 Node。
 
 ## 怎么取
 
@@ -22,10 +22,10 @@ zip 只放在 release 里，仓库里不存这个文件。下载后解压，双�
 都是脚本和说明，没有 orbloop 程序：
 
 - `Start-Orbloop.bat`：双击用的入口；装 Node.js 和 orbloop 都靠它。
-- `launcher.ps1`：入口实际调起的启动器，准备 Node、装 orbloop、要 key、再启动 orbloop 本体。
+- `launcher.ps1`：入口实际调起的启动器，准备 Node、装 orbloop、要 key、再启动 orbloop 本体。已发的 zip（v2）里这个文件还叫旧名 `orbloop-trial.ps1`，是同一角色在改名前的版本——内容与现在 `kit/` 这份不同，差的那些改动见下面「脚本源码」。
 - `解压后先读我.txt`：解压后照做的 1 到 6 步。
 - `反馈打包.bat`：出问题时双击，默认把结构摘要和日志打成一个 zip 放到桌面（窗口最后一行打出完整路径）；`.env` 和 key 不收。
-- `collect-feedback.ps1`：上一步双击后自动调起的采集脚本，采集范围按主仓 #89 的 D5 定稿。
+- `collect-feedback.ps1`：上一步双击后自动调起的采集脚本，默认只收结构摘要（不含对话正文、`.env`、key）；范围怎么定的，见主仓 #89 的 D5。
 
 ## 三份说明
 
@@ -40,6 +40,26 @@ zip 只放在 release 里，仓库里不存这个文件。下载后解压，双�
 说明页网址：<https://zhi-zhi-z.github.io/orbloop-field-kit/>（仓库改名后 Pages 域名跟着变，旧域名不再跳转）。
 
 两边的说法有出入时，以发出去的那两份 txt 和包里那份为准。
+
+## 第一次打开要一把 key
+
+打开窗口之前要填一把 DeepSeek 的 key（`DEEPSEEK_API_KEY`），在 DeepSeek 平台上申请：<https://platform.deepseek.com/api_keys>。申请条件、余额与实名要求以那个页面写的为准。不填就一直停在提示上；填过一次会记住。粘错会当场说明原因并要求重贴，不会写进 `.env`。填在哪、怎么填，见说明。
+
+## 出问题了
+
+**产品行为问题**（它做错了、答案不对、工具/权限不对）：去主仓 [zhi-zhi-z/orbloop/issues](https://github.com/zhi-zhi-z/orbloop/issues) 开 issue，带上 `transcript` 相关信息和你能复现的步骤——渠道层改不了产品行为。
+
+**打包、启动器、说明文字问题**（装不上、闪退、路径说法不对、采集没收到东西）：在本仓库 [Issues](https://github.com/zhi-zhi-z/orbloop-field-kit/issues) 开一条。
+
+现场证据怎么留：双击 `反馈打包`，它默认把结构摘要和日志打成一个 zip 放到桌面，窗口最后一行打出完整路径；默认包里没有对话正文、没有 `.env`、没有 key。需要连原文一起给时，先选 3 在本机预览，确认后再选 4 打包。
+
+还没跑过 `Start-Orbloop`（双击没反应、装不上）时没有日志可打，这时把整个黑窗口截图留存。
+
+反馈入口就是上面两个 Issues 列表，长期有效，不依赖某一次活动、也不指向个人联系方式。
+
+---
+
+以上是用包的人要看的全部。以下三节给要改这个仓库的人（改脚本、改说明、发版），只是用包的人看到这里就够了。
 
 ## 脚本源码
 
@@ -62,25 +82,11 @@ zip 只放在 release 里，仓库里不存这个文件。下载后解压，双�
 
 启动器自己的开关（`ORBFIELD_HOME`、`ORBFIELD_WORKSPACE`、`ORBFIELD_FEEDBACK_DIR`、`ORBFIELD_NO_BROWSER`、`ORBFIELD_NO_PAUSE`、`ORBFIELD_FORCE_PORTABLE`、`ORBFIELD_NODE_URL`、`ORBFIELD_NPM_REGISTRY`）不属于上面的契约，想改就改。
 
-## 第一次打开要一把 key
-
-打开窗口之前要填一把 DeepSeek 的 key（`DEEPSEEK_API_KEY`），在 DeepSeek 平台上申请：<https://platform.deepseek.com/api_keys>。申请条件、余额与实名要求以那个页面写的为准。不填就一直停在提示上；填过一次会记住。粘错会当场说明原因并要求重贴，不会写进 `.env`。填在哪、怎么填，见说明。
-
-## 出问题了
-
-**产品行为问题**（它做错了、答案不对、工具/权限不对）：去主仓 [zhi-zhi-z/orbloop/issues](https://github.com/zhi-zhi-z/orbloop/issues) 开 issue，带上 `transcript` 相关信息和你能复现的步骤——渠道层改不了产品行为。
-
-**打包、启动器、说明文字问题**（装不上、闪退、路径说法不对、采集没收到东西）：在本仓库 [Issues](https://github.com/zhi-zhi-z/orbloop-field-kit/issues) 开一条。
-
-现场证据怎么留：双击 `反馈打包`，它默认把结构摘要和日志打成一个 zip 放到桌面，窗口最后一行打出完整路径；默认包里没有对话正文、没有 `.env`、没有 key。需要连原文一起给时，先选 3 在本机预览，确认后再选 4 打包。
-
-还没跑过 `Start-Orbloop`（双击没反应、装不上）时没有日志可打，这时把整个黑窗口截图留存。
-
-反馈入口就是上面两个 Issues 列表，长期有效，不依赖某一次活动、也不指向个人联系方式。
-
 ## 换新版本
 
-主仓出 tag 之后，替换 release 里的 zip，下载地址不变。
+已经装好的人不用管文件名和版本号：双击 `Start-Orbloop`，每次都会顺手装一遍 npm 上的最新版，要联网，等几秒到几十秒；自己敲 npm 装的，重跑 `npm i -g orbloop`。
+
+分发侧：主仓出 tag 之后，替换 release 里的 zip，下载地址不变。
 
 ## 许可
 
