@@ -1,4 +1,4 @@
-﻿# Orbloop trial feedback collector (Windows PowerShell 5.1+)
+﻿# orbloop 现场采集脚本（Windows PowerShell 5.1+；由「反馈打包.bat」调起）
 # 默认只收「结构摘要」：#89 D5 定稿 —— manifest / transcript 摘要 / project 摘要 / recipe 摘要。
 # 不收 message content、不收原始工具参数、不收 projectRoot、文件路径、分支与提交原文；
 # .env、key、token 永不收。原始正文只在显式选 deep-debug 时收，且必须先本地预览。
@@ -13,6 +13,7 @@ try {
   [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
   $OutputEncoding = [System.Text.Encoding]::UTF8
 } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'orbloop 反馈采集' } catch { }
 
 function Write-Step([string]$text) { Write-Host ""; Write-Host ">> $text" -ForegroundColor Cyan }
 function Write-Ok([string]$text) { Write-Host "   [OK] $text" -ForegroundColor Green }
@@ -20,9 +21,9 @@ function Write-Note([string]$text) { Write-Host "   $text" -ForegroundColor Gray
 function Write-Bad([string]$text) { Write-Host "   [!!] $text" -ForegroundColor Red }
 
 $script:PackRule = 'd5-1'
-$script:Base = if ($env:ORBLOOP_TRIAL_HOME) { $env:ORBLOOP_TRIAL_HOME } else { Join-Path $env:LOCALAPPDATA 'OrbloopTrial' }
-$script:Workspace = if ($env:ORBLOOP_TRIAL_WORKSPACE) { $env:ORBLOOP_TRIAL_WORKSPACE } else { Join-Path $env:USERPROFILE 'OrbloopTrial' }
-$script:OutDir = if ($env:ORBLOOP_TRIAL_FEEDBACK_DIR) { $env:ORBLOOP_TRIAL_FEEDBACK_DIR } else { [Environment]::GetFolderPath('Desktop') }
+$script:Base = if ($env:ORBFIELD_HOME) { $env:ORBFIELD_HOME } else { Join-Path $env:LOCALAPPDATA 'OrbloopTrial' }
+$script:Workspace = if ($env:ORBFIELD_WORKSPACE) { $env:ORBFIELD_WORKSPACE } else { Join-Path $env:USERPROFILE 'OrbloopTrial' }
+$script:OutDir = if ($env:ORBFIELD_FEEDBACK_DIR) { $env:ORBFIELD_FEEDBACK_DIR } else { [Environment]::GetFolderPath('Desktop') }
 $script:MaxFileBytes = 300 * 1024
 $script:MaxFileLines = 200
 # 一个 transcript 最多看多少条事件：只影响摘要的粒度，不影响收哪种字段。
@@ -153,12 +154,12 @@ function Get-Roots {
     $seen[$key] = $true
     [void]$list.Add([pscustomobject]@{ Label = $label; Path = $norm; Kind = $kind })
   }
-  Add-Root '试用运行环境' $script:Base 'launcher'
-  Add-Root '试用工作区' $script:Workspace 'workspace'
+  Add-Root '启动器运行环境' $script:Base 'launcher'
+  Add-Root '工作区' $script:Workspace 'workspace'
   if ($env:ORBLOOP_DATA_HOME) { Add-Root 'ORBLOOP_DATA_HOME' $env:ORBLOOP_DATA_HOME 'data' }
   Add-Root '默认 data home' (Join-Path $env:USERPROFILE '.orbloop') 'data'
-  Add-Root '试用 data home' (Join-Path $script:Base 'data') 'data'
-  Add-Root '试用工作区的 .orbloop' (Join-Path $script:Workspace '.orbloop') 'data'
+  Add-Root '运行环境的 data' (Join-Path $script:Base 'data') 'data'
+  Add-Root '工作区的 .orbloop' (Join-Path $script:Workspace '.orbloop') 'data'
   try { Add-Root '当前目录的 .orbloop' (Join-Path (Get-Location).Path '.orbloop') 'data' } catch { }
   return $list
 }
@@ -173,7 +174,7 @@ function Get-RootArtifacts([string]$root) {
     # 自己的暂存目录、以及历史 feedback-* 预览目录都不收：否则会把上一次的包再包一遍。
     if ($script:StagingDir -and $f.FullName.StartsWith($script:StagingDir, [StringComparison]::OrdinalIgnoreCase)) { continue }
     if ($f.FullName -match '\\feedback-\d{8}-\d{6}\\') { continue }
-    # 几个根会互相包含（试用工作区里就有 .orbloop），同一个文件只收一次。
+    # 几个根会互相包含（工作区里就有 .orbloop），同一个文件只收一次。
     $key = $f.FullName.ToLower()
     if ($script:SeenFiles.ContainsKey($key)) { $found.Duplicates++; continue }
     $script:SeenFiles[$key] = $true
@@ -485,7 +486,7 @@ function Main {
   $info += "- transcripts.json：每个会话的事件类型、工具名、成功/失败、耗时、token 数；不含对话正文、不含原始工具参数。"
   $info += "- projects.json：文件数、总行数、语言分布、符号数、依赖数、入口数、是否有 git；不含 projectRoot、文件路径、分支与提交原文。"
   $info += "- recipes.json：每个技能的 slug、名字/标题长度、步数、每步正文长度与是否为空、是否命中 48 字截断、括号是否平衡、工具名；不含技能正文。"
-  $info += "- logs/：启动器自己的安装日志与运行日志（install.log / trial.log / run-*.log）。"
+  $info += "- logs/：启动器自己的安装日志与运行日志（install-*.log / launcher-*.log / run-*.log / view-*.log，每类按运行时间各一份）。"
   $info += "- manifest.json：实际扫了哪些根、每个根多少文件、哪些根不存在、哪些字段被省略。"
   $info += "- .env、key、token 永不收；发现疑似凭据的文本文件会被整份剔除，并在下面说明。"
   if ($DeepDebug) {
@@ -593,15 +594,15 @@ function Main {
   Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
 
   $size = (Get-Item -LiteralPath $zip).Length
-  if (-not $env:ORBLOOP_TRIAL_FEEDBACK_DIR) {
+  if (-not $env:ORBFIELD_FEEDBACK_DIR) {
     Write-Note '这个 zip 就在你电脑的桌面上（桌面挪到别的盘也一样是桌面）；桌面上找不到，就照下面这行的完整路径去翻：'
   }
   Write-Ok "打包完成：$zip（$size 字节）"
   Write-Host ""
   Write-Host "============================================================" -ForegroundColor Cyan
-  Write-Host " 把这个 zip 原样发给你这个包的人，附上三句说明："
+  Write-Host " 把这个 zip 贴到本仓库的 Issues（或维护者给的长期反馈渠道），附上三句说明："
   Write-Host "   1. 你点了什么（哪个 .bat）"
-  Write-Host "   2. 你看到什么（红字原话或截图；闪退来不及截的不用补，trial.log 和 run-*.log 已经收进包里了）"
+  Write-Host "   2. 你看到什么（红字原话或截图；闪退来不及截的不用补，launcher-*.log 和 run-*.log 已经收进包里了）"
   Write-Host "   3. 你本来想让它干什么"
   Write-Host " 包里只有结构摘要（事件类型、工具名、长度、token 数），没有对话正文，也没有 key。"
   Write-Host "============================================================" -ForegroundColor Cyan
@@ -615,6 +616,6 @@ try {
 } catch {
   Write-Host ""
   Write-Bad "收集失败：$($_.Exception.Message)"
-  Write-Note "也可以把整个黑色窗口截图发回去；运行记录在：$(Join-Path $script:Base 'trial.log')"
+  Write-Note "也可以把整个黑色窗口截图发回去；运行记录在：$($script:Base) 里的 launcher-*.log"
   exit 1
 }
