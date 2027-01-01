@@ -43,6 +43,10 @@
 
 发新版时替换 release 里的脚本包，下载地址不变。
 
+## 脚本源码
+
+`kit/` 里是脚本包的源码，和 release 里那份 zip 逐字节一致：`Start-Orbloop.bat`、`orbloop-trial.ps1`、`反馈打包.bat`、`collect-feedback.ps1`、`解压后先读我.txt`。改脚本改这里的文件，发版时把这 5 个文件按原样打成 `orbloop-trial-setup.zip` 传上去；zip 本身不进仓库。
+
 ## 许可
 
 MIT，见 [LICENSE](LICENSE)。
