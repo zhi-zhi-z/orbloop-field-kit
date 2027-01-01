@@ -27,12 +27,13 @@ OrbLoop 试用包：解压后先读我（读一遍 3 分钟左右，照着做 6 
 4. 看到 ◇ You > 之后，照着窗口里“试试：”那行打进去就行（窗口里那几行英文不用管；它弹 ⚠ Allow 时按 y 即可）：
       做一个单文件记账网页，双击就能打开
    它可能连弹几次 Allow，每次都按 y；它想和写的时候屏幕上会静一会儿，那是在干活，不是卡死。
-   它写出来的文件都在 %USERPROFILE%\OrbloopTrial 里（就是 C:\Users\你的用户名\OrbloopTrial，第 2 步装的时候已经建好）：按 Win+R，把这个路径粘进去回车就能看到，一般是 .html 结尾，双击打开，文件名由它自己定。用这个包启动的，工作位置就这一个文件夹，别改名、也别挪到别处：改名或挪走以后，下次启动会在原路径重新建一个空文件夹，之前写的东西它就不显示了（文件还在，只是不在它的工作区里）。要用自己的文件夹，就不能用这个包：自己装 Node.js（22 以上），敲 npm i -g orbloop，然后在你自己的文件夹里启动。
+   它写出来的文件都在 %USERPROFILE%\OrbloopTrial\.orbloop\workspace 里（工作区是 C:\Users\你的用户名\OrbloopTrial，第 2 步装的时候已经建好；它默认把产物写在下面的 .orbloop\workspace，不是工作区根）：按 Win+R，把 %USERPROFILE%\OrbloopTrial\.orbloop\workspace 粘进去回车就能看到；.orbloop 是点开头的文件夹，资源管理器的「查看」里要勾上「显示隐藏的项目」才看得见，工作区根下看不到不代表没写出来。一般是 .html 结尾，双击打开，文件名由它自己定。用这个包启动的，工作位置就这一个文件夹，别改名、也别挪到别处：改名或挪走以后，下次启动会在原路径重新建一个空文件夹，之前写的东西它就不显示了（文件还在，只是不在它的工作区里）。要用自己的文件夹，就不能用这个包：自己装 Node.js（22 以上），敲 npm i -g orbloop，然后在你自己的文件夹里启动。
 5. 想退出：输入 /exit 后回车。
 6. 全程要联网（下载 Node、装 orbloop、调用模型都靠它），断网会卡在第 1 步或第 2 步。
 
 试用文件与运行环境：
-- 你的试用文件夹：%USERPROFILE%\OrbloopTrial（它写出来的文件、还有 .env 都在这儿）
+- 你的试用文件夹：%USERPROFILE%\OrbloopTrial（.env 在这儿）
+- 它写出来的文件：%USERPROFILE%\OrbloopTrial\.orbloop\workspace（点开头的文件夹，资源管理器要勾上「显示隐藏的项目」才看得见，工作区根下是空的）
 - 运行环境：%LOCALAPPDATA%\OrbloopTrial（装的 orbloop、trial.log 都在这儿）
 - 清理：先把你放在 %USERPROFILE%\OrbloopTrial 里自己做的文件另存到自己想要的地方，再把这两个文件夹删掉；%LOCALAPPDATA%\npm-cache 那份下载缓存删不删都行。
 

@@ -207,7 +207,7 @@
     <p>看到 <code>◇ You &gt;</code> 之后，窗口里会打出以“试试：”开头的一行，照那句打进去就行（窗口里那几行英文不用管；它弹 ⚠ Allow 时按 y 即可）：</p>
     <pre><code>做一个单文件记账网页，双击就能打开</code></pre>
     <p>它可能连弹几次 Allow，每次都按 y；它想和写的时候屏幕上会静一会儿，那是在干活，不是卡死。</p>
-    <p>它写出来的文件在 <code>%USERPROFILE%\OrbloopTrial</code> 这个文件夹里。按 Win+R，粘贴这个路径后回车，就能看到刚写出来的文件，一般是 .html 结尾，双击打开。用安装包启动的，工作位置就是这一个文件夹：别给它改名，也别挪到别处。改了名或挪走以后，下次启动会在原路径重新建一个空文件夹，之前写的东西它就不显示了（那些文件还在，只是不在它的工作区里）。要用自己的文件夹，就不能用这个包：先装 Node.js（22 以上），再敲 <code>npm i -g orbloop</code>，然后在你自己的文件夹里启动 <code>orbloop</code>。</p>
+    <p>它写出来的文件在 <code>%USERPROFILE%\OrbloopTrial\.orbloop\workspace</code> 这个文件夹里（工作区是 <code>%USERPROFILE%\OrbloopTrial</code>，它默认把产物写在下面的 <code>.orbloop\workspace</code>，不是工作区根）。看文件的时候按 Win+R，把 <code>%USERPROFILE%\OrbloopTrial\.orbloop\workspace</code> 粘进去回车；<code>.orbloop</code> 是点开头的文件夹，资源管理器的「查看」里要勾上「显示隐藏的项目」才看得见，工作区根下看不到不代表没写出来。一般是 .html 结尾，双击打开。用安装包启动的，工作位置就是这一个文件夹：别给它改名，也别挪到别处。改了名或挪走以后，下次启动会在原路径重新建一个空文件夹，之前写的东西它就不显示了（那些文件还在，只是不在它的工作区里）。要用自己的文件夹，就不能用这个包：先装 Node.js（22 以上），再敲 <code>npm i -g orbloop</code>，然后在你自己的文件夹里启动 <code>orbloop</code>。</p>
   </div>
 
   <div class="card step">
@@ -222,7 +222,8 @@
 
   <h3>试用文件放在哪、怎么清理</h3>
   <ul>
-    <li>你的试用文件夹：<code>%USERPROFILE%\OrbloopTrial</code>（它写出来的文件、还有 .env 都在这儿）</li>
+    <li>你的试用文件夹：<code>%USERPROFILE%\OrbloopTrial</code>（.env 在这儿）</li>
+    <li>它写出来的文件：<code>%USERPROFILE%\OrbloopTrial\.orbloop\workspace</code>（点开头的文件夹，资源管理器要勾上「显示隐藏的项目」才看得见，工作区根下是空的）</li>
     <li>运行环境：<code>%LOCALAPPDATA%\OrbloopTrial</code>（装的 orbloop、trial.log 都在这儿）</li>
     <li>清理：先把你放在 <code>%USERPROFILE%\OrbloopTrial</code> 里自己做的文件另存到自己想要的地方，再把这两个文件夹删掉；<code>%LOCALAPPDATA%\npm-cache</code> 那份下载缓存删不删都行。</li>
 
