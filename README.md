@@ -45,7 +45,7 @@ zip 只放在 release 里，仓库里不存这个文件。下载后解压，双�
 
 `kit/` 里是包内 5 个文件的可评审副本，按字节入库（`.gitattributes` 是 `* -text`，不转换换行）：
 
-- 基线：`kit/` 的四个脚本与 release `v2` 的 zip 逐字节一致；`kit/解压后先读我.txt` 取的是 22:04 那份发包内容。
+- 基准：`kit/` 是当前源，release 里那份 zip 是上一次打包的产物（`v2`）。`kit/` 里已经有标识符改名、采集口径收窄、两个 `.bat` 统一 CRLF 这些改动，它们要随下次打包才进 zip；别拿 `kit/` 跟已发的 zip 逐字节比。
 - 改脚本改这里的文件；发版时把这 5 个文件原样打成 zip 上传，zip 本身不进仓库。
 - 日志按运行时间命名，每次双击各一份：`launcher-*.log`（启动器）、`install-*.log`（npm 安装输出）、`run-*.log`（orbloop 本体的 stdout/stderr）、`view-*.log`（查版本那一次命令），每类只保留最近 20 份。
 
