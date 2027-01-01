@@ -1,14 +1,15 @@
-﻿# Orbloop trial launcher (Windows PowerShell 5.1+ compatible; called by Start-Orbloop)
-# Single path: prepares Node + orbloop + workspace + key, then launches the normal CLI.
+﻿# orbloop 启动器（Windows PowerShell 5.1+；由 Start-Orbloop.bat 调起）
+# 一条路：准备 Node、装 orbloop、要一把 key，然后启动 orbloop 本体。
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 try {
   [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
   $OutputEncoding = [System.Text.Encoding]::UTF8
 } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'orbloop 启动器' } catch { }
 
 function Write-LogLine([string]$text) {
-  try { Add-Content -LiteralPath $script:TrialLog -Value ((Get-Date -Format 'HH:mm:ss') + '  ' + $text) -Encoding UTF8 -ErrorAction Stop } catch { }
+  try { Add-Content -LiteralPath $script:LauncherLog -Value ((Get-Date -Format 'HH:mm:ss') + '  ' + $text) -Encoding UTF8 -ErrorAction Stop } catch { }
 }
 function Write-Step([string]$text) { Write-Host ""; Write-Host ">> $text" -ForegroundColor Cyan; Write-LogLine ">> $text" }
 function Write-Ok([string]$text) { Write-Host "   [OK] $text" -ForegroundColor Green; Write-LogLine "[OK] $text" }
@@ -28,25 +29,44 @@ function Invoke-NativeLog {
   $ErrorActionPreference = 'Continue'
   try { & $Command *> $LogPath; return $LASTEXITCODE } finally { $ErrorActionPreference = $old }
 }
-function Invoke-NativeRun {
+function Invoke-NativeTee {
   param([scriptblock]$Command)
   $old = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
-  try { & $Command; $script:LastNativeExit = $LASTEXITCODE } finally { $ErrorActionPreference = $old }
+  try {
+    # 子进程的 stdout 与 stderr 都过一遍 Tee-Object：屏幕上照旧看得见，同时落进 run-<时间>.log，
+    # 这样「窗口一闪就没了」也还能拿到 orbloop 自己的最后几句话。
+    # 代价：子进程的 stdout 变成管道，orbloop 会按「非 TTY」降级（不画原地进度条、颜色简化）；
+    # stdin 仍然是控制台，所以 y / a / A / n 那种单键确认照常可用。
+    # 2>&1 之后 stderr 行会变成 ErrorRecord，直接 Out-Host 会把 PowerShell 的错误框也印进日志；先转成纯文本再 tee。
+    & $Command 2>&1 | ForEach-Object { if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.ToString() } else { $_ } } | Tee-Object -FilePath $script:RunLog -Append | Out-Host
+    return $LASTEXITCODE
+  } finally { $ErrorActionPreference = $old }
 }
 
-$script:Base = if ($env:ORBLOOP_TRIAL_HOME) { $env:ORBLOOP_TRIAL_HOME } else { Join-Path $env:LOCALAPPDATA 'OrbloopTrial' }
-$script:Workspace = if ($env:ORBLOOP_TRIAL_WORKSPACE) { $env:ORBLOOP_TRIAL_WORKSPACE } else { Join-Path $env:USERPROFILE 'OrbloopTrial' }
+$script:Base = if ($env:ORBFIELD_HOME) { $env:ORBFIELD_HOME } else { Join-Path $env:LOCALAPPDATA 'OrbloopTrial' }
+$script:Workspace = if ($env:ORBFIELD_WORKSPACE) { $env:ORBFIELD_WORKSPACE } else { Join-Path $env:USERPROFILE 'OrbloopTrial' }
 $script:NodeDir = Join-Path $script:Base 'node'
 $script:Prefix = Join-Path $script:Base 'prefix'
 $script:DataHome = Join-Path $script:Base 'data'
-$script:InstallLog = Join-Path $script:Base 'install.log'
-$script:TrialLog = Join-Path $script:Base 'trial.log'
+# 日志一律按运行时间命名：每次双击各一份，互相不覆盖，事后能对上具体是哪一次。
+$script:Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$script:InstallLog = Join-Path $script:Base "install-$($script:Stamp).log"
+$script:LauncherLog = Join-Path $script:Base "launcher-$($script:Stamp).log"
+$script:ViewLog = Join-Path $script:Base "view-$($script:Stamp).log"
+# 子进程（orbloop 本体）的输出单独一份：窗口被关掉也留得下最后几行。
+$script:RunLog = Join-Path $script:Base "run-$($script:Stamp).log"
 # Node 版本故意写死，保证这台电脑每次装出来是同一个版本；发新版安装包时同步改这一行。
 $script:NodeVersion = 'v24.14.0'
-# 这次运行说过的话都追加进 trial.log；超过 512 KB 就重开一个，免得越积越大。
 try { New-Item -ItemType Directory -Force -Path $script:Base | Out-Null } catch { }
-try { if ((Test-Path $script:TrialLog) -and ((Get-Item $script:TrialLog).Length -gt 512KB)) { Remove-Item $script:TrialLog -Force } } catch { }
+# 按运行时间命名之后没有单文件轮转了，靠这里封顶：每类日志只留最近 20 份。
+foreach ($pattern in @('launcher-*.log', 'install-*.log', 'run-*.log', 'view-*.log')) {
+  try {
+    Get-ChildItem -LiteralPath $script:Base -Filter $pattern -File -ErrorAction SilentlyContinue |
+      Sort-Object LastWriteTime -Descending | Select-Object -Skip 20 |
+      Remove-Item -Force -ErrorAction SilentlyContinue
+  } catch { }
+}
 Write-LogLine ("=== 开始 " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + " ===")
 
 function Get-NodeMajor([string]$exe) {
@@ -58,7 +78,7 @@ function Get-NodeMajor([string]$exe) {
 }
 
 function Find-SystemNode {
-  if ($env:ORBLOOP_TRIAL_FORCE_PORTABLE -eq '1') { return $null }
+  if ($env:ORBFIELD_FORCE_PORTABLE -eq '1') { return $null }
   $nc = Get-Command node.exe -ErrorAction SilentlyContinue
   $nm = Get-Command npm.cmd -ErrorAction SilentlyContinue
   if (-not $nc -or -not $nm) { return $null }
@@ -86,7 +106,7 @@ function Install-PortableNode {
     "https://npmmirror.com/mirrors/node/$($script:NodeVersion)/node-$name.zip",
     "https://nodejs.org/dist/$($script:NodeVersion)/node-$name.zip"
   )
-  if ($env:ORBLOOP_TRIAL_NODE_URL) { $urls = @($env:ORBLOOP_TRIAL_NODE_URL) }
+  if ($env:ORBFIELD_NODE_URL) { $urls = @($env:ORBFIELD_NODE_URL) }
   $zip = Join-Path $script:Base "node-$arch.zip"
   $got = $false
   foreach ($u in $urls) {
@@ -122,9 +142,9 @@ function Install-PortableNode {
 
 function Get-RegistryVersion([string]$reg) {
   try {
-    $code = Invoke-NativeLog { & $script:NpmCmd view orbloop version --registry=$reg } (Join-Path $script:Base 'view.log')
+    $code = Invoke-NativeLog { & $script:NpmCmd view orbloop version --registry=$reg } $script:ViewLog
     if ($code -ne 0) { return $null }
-    $out = Get-Content -Path (Join-Path $script:Base 'view.log') -Raw -ErrorAction SilentlyContinue
+    $out = Get-Content -Path $script:ViewLog -Raw -ErrorAction SilentlyContinue
     $line = (($out | Out-String) -split "`r?`n" | Where-Object { $_ -match '^\s*\d+\.\d+\.\d+' } | Select-Object -First 1)
     if ($line) { return $line.Trim() }
   } catch { }
@@ -142,7 +162,45 @@ function Compare-VersionString([string]$a, [string]$b) {
   }
   return 0
 }
-function Read-TrialKey {
+function Read-KeyLine {
+  $inputRedirected = $false
+  try { $inputRedirected = [Console]::IsInputRedirected } catch { $inputRedirected = $false }
+  if ($inputRedirected) {
+    # Piped/non-interactive launch (tests, scripts): read one line instead of a
+    # secure console prompt, which would wait forever without a real console.
+    try { return [Console]::In.ReadLine() } catch { return $null }
+  }
+  $sec = $null
+  try { $sec = Read-Host -AsSecureString "把 key 粘到这里，按回车（输入不会显示）" } catch { $sec = $null }
+  if (-not $sec) { return $null }
+  $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+  try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+
+# 有人会把整行（DEEPSEEK_API_KEY=sk-…）或带引号的串一起粘进来：先剥壳再校验。
+function ConvertTo-KeyCandidate([string]$raw) {
+  $s = ([string]$raw).Trim()
+  $s = $s -replace '^(?i)\s*export\s+', ''
+  $s = $s -replace '^(?i)\s*DEEPSEEK_API_KEY\s*=\s*', ''
+  $s = $s.Trim()
+  if ($s.Length -ge 2) {
+    $quoteChars = [char[]](0x22, 0x27, 0x60, 0x201C, 0x201D, 0x2018, 0x2019)
+    if (($quoteChars -contains $s[0]) -and ($quoteChars -contains $s[$s.Length - 1])) { $s = $s.Substring(1, $s.Length - 2).Trim() }
+  }
+  return ($s -replace '\s', '')
+}
+
+# 返回空字符串表示格式没问题；否则返回一句人话，说明哪里不对。
+function Test-KeyShape([string]$key) {
+  if (-not $key) { return '里面什么都没有' }
+  if ($key -notmatch '^(?i)sk-') { return '不是 sk- 开头' }
+  if ($key.Length -lt 20) { return '太短了，像是没复制全' }
+  if ($key.Length -gt 100) { return '太长了，可能把别的字一起粘进来了' }
+  if ($key -match '[^A-Za-z0-9_\-]') { return '里面有空格或别的字符' }
+  return ''
+}
+
+function Read-ApiKey {
   $envFile = Join-Path $script:Workspace '.env'
   if (Test-Path $envFile) {
     try {
@@ -158,31 +216,37 @@ function Read-TrialKey {
     } catch { }
   }
   Write-Host ""
-  Write-Note "第一次使用需要一把 DeepSeek 访问密钥（API key，sk- 开头），没有它进不了聊天界面。"
-  Write-Note "我现在打开申请页面；你已经有 key 的话，把浏览器关掉就行："
-  Write-Note "  https://platform.deepseek.com/api_keys"
-  if ($env:ORBLOOP_TRIAL_NO_BROWSER -ne '1') {
-    try { Start-Process 'https://platform.deepseek.com/api_keys' } catch { Write-Note "浏览器没有自动打开，请手动复制上面的网址。" }
-  }
+  Write-Note "第一次要一把 DeepSeek 的访问密钥（API key，sk- 开头），没有它进不了聊天界面。"
+  Write-Note "申请地址：https://platform.deepseek.com/api_keys（申请条件、计费与实名要求以页面当时写的为准）"
+  Write-Note "拿到后把整串粘到这里、按回车（输入不显示）。它长这样："
+  Write-Note "  sk- 开头，后面接一串字母和数字（这里不印完整示例，免得被当成真 key）"
+  Write-Note "输入 o 再回车，我替你打开上面那个页面。"
   $key = ''
-  $inputRedirected = $false
-  try { $inputRedirected = [Console]::IsInputRedirected } catch { $inputRedirected = $false }
-  if ($inputRedirected) {
-    # Piped/non-interactive launch (tests, scripts): read one line instead of a
-    # secure console prompt, which would wait forever without a real console.
-    try { $line = [Console]::In.ReadLine(); if ($line) { $key = ($line -replace '\s', '').Trim() } } catch { }
-  } else {
-    $sec = $null
-    try { $sec = Read-Host -AsSecureString "把复制的 key 粘贴到这里，按回车（输入不会显示）" } catch { $sec = $null }
-    if ($sec) {
-      $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
-      try { $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+  $attempt = 0
+  while ($attempt -lt 3) {
+    $raw = Read-KeyLine
+    if ($null -eq $raw) { break }
+    if ($raw.Trim() -match '^(?i)o$') {
+      if ($env:ORBFIELD_NO_BROWSER -eq '1') {
+        Write-Note "这个环境里我不开浏览器，请自己复制上面的地址。"
+      } else {
+        try { Start-Process 'https://platform.deepseek.com/api_keys'; Write-Note "申请页已经打开了；申请完把 key 复制回来粘这里。" } catch { Write-Note "浏览器没有自动打开，请手动复制上面的网址。" }
+      }
+      continue
     }
-    $key = ($key -replace '\s', '').Trim()
+    $candidate = ConvertTo-KeyCandidate $raw
+    $problem = Test-KeyShape $candidate
+    if ($problem) {
+      Write-Bad ("这串看着不像 key：" + $problem + "。只粘 sk- 开头那一串，再试一次。")
+      $attempt++
+      continue
+    }
+    $key = $candidate
+    break
   }
   if (-not $key) {
-    Write-Bad "我没收到 key，现在还不能开始。"
-    Write-Note "创建并复制 key 后，重新双击 Start-Orbloop 即可（key 是调模型用的，没有它进不了聊天界面）。"
+    Write-Bad "我没拿到一个能用的 key，现在还不能开始。"
+    Write-Note "申请到 key 之后，重新双击 Start-Orbloop 粘进来就行（key 是调模型用的，没有它进不了聊天界面）。"
     return ''
   }
   $lines = @()
@@ -196,7 +260,7 @@ function Read-TrialKey {
   if (-not $found) { $out += "DEEPSEEK_API_KEY=$key" }
   $utf8 = New-Object System.Text.UTF8Encoding($false)
   [System.IO.File]::WriteAllText($envFile, (($out -join "`n") + "`n"), $utf8)
-  Write-Ok "key 存好了：$envFile（只存在这台电脑上；只在调模型时发给 DeepSeek）"
+  Write-Ok "key 存好了：$envFile（只存在这台电脑上；只在调模型时发给 DeepSeek；双击「反馈打包」生成的包里不含这个 .env）"
   return $key
 }
 
@@ -218,7 +282,7 @@ function Main {
 
   Write-Step "第 2 步 / 3：我来装 orbloop（这一步你不用动手；第一次要几分钟，之后每次几秒到几十秒）"
   $registries = @('https://registry.npmmirror.com', 'https://registry.npmjs.org')
-  if ($env:ORBLOOP_TRIAL_NPM_REGISTRY) { $registries = @($env:ORBLOOP_TRIAL_NPM_REGISTRY) }
+  if ($env:ORBFIELD_NPM_REGISTRY) { $registries = @($env:ORBFIELD_NPM_REGISTRY) }
   $npmExit = 1
   foreach ($reg in $registries) {
     Write-Note "我正在从 $reg 下载 orbloop…（这一步不用你操作）"
@@ -236,7 +300,7 @@ function Main {
   $ver = '?'
   try { $ver = (Get-Content -Path $pkg -Raw | ConvertFrom-Json).version } catch { }
   Write-Ok "orbloop 装好了（$ver）"
-  if (-not $env:ORBLOOP_TRIAL_NPM_REGISTRY) {
+  if (-not $env:ORBFIELD_NPM_REGISTRY) {
     $latest = Get-RegistryVersion 'https://registry.npmjs.org'
     if ($latest -and (Compare-VersionString $latest $ver) -gt 0) {
       Write-Note "镜像站给的是 $ver，不是最新的（最新 $latest），我改从官方源再装一遍…"
@@ -254,7 +318,7 @@ function Main {
 
   Write-Note "配置文件（你想换成别家的模型服务商时，改这里）：$(Join-Path $script:DataHome 'config.yaml')"
 
-  $key = Read-TrialKey
+  $key = Read-ApiKey
   if (-not $key) { $script:ExitCode = 1; return }
 
   Write-Step "第 3 步 / 3：我来启动它"
@@ -278,26 +342,44 @@ function Main {
   # 必须紧挨着启动这一行设置：放到脚本顶部会被后面的环境准备覆盖掉。
   # 注意：当前已发布版本的 orbloop 还不读这个变量，设了也不会写文件、不会报错，属于提前埋点，别以为它已经生效。
   $env:ORBLOOP_UI_LOG = "1"
-  Invoke-NativeRun { & $shim }
-  $code = $script:LastNativeExit
+  Write-LogLine ("子进程输出同时写：$script:RunLog")
+  $code = Invoke-NativeTee { & $shim }
   Write-Host ""
   if ($code -eq 0) { Write-Ok "OrbLoop 已退出。" }
-  else { Write-Bad "OrbLoop 退出码 $code。日志在 $script:TrialLog，发给发你这个包的人。" }
+  else { Write-Bad "orbloop 退出码 $code。日志在 $script:LauncherLog，子进程输出在 $script:RunLog；把这两份贴到本仓库的 Issues。" }
   $script:ExitCode = $code
-  Write-Note "本次记录在：$script:TrialLog"
+  Write-Note "本次记录在：$script:LauncherLog"
 }
 
 $script:ExitCode = 0
+$script:StartedAt = Get-Date
+# 用户按 Ctrl+C 时至少留一行，别让日志停在「第 3 步 / 3」让人以为是自己崩的。
+try {
+  $cancelHandler = [ConsoleCancelEventHandler]{
+    param($sender, $e)
+    try { Add-Content -LiteralPath $script:LauncherLog -Value ((Get-Date -Format 'HH:mm:ss') + '  === 收到 Ctrl+C：用户中断 ===') -Encoding UTF8 -ErrorAction SilentlyContinue } catch { }
+  }
+  [Console]::add_CancelKeyPress($cancelHandler)
+} catch { }
+
 try {
   # Call Main as a statement (not `$rc = Main`): native CLI output must flow
   # to this process's stdout, not be captured into the return value.
   Main
-  exit $script:ExitCode
 } catch {
   Write-Host ""
   Write-Bad "出错了：$($_.Exception.Message)"
-  Write-Note "窗口关掉也不怕，上面这些已经写进日志：$script:TrialLog"
-  Write-Note "把那个日志文件发给发你这个包的人就行。"
+  Write-Note "窗口关掉也不怕，上面这些已经写进日志：$script:LauncherLog"
+  Write-Note "把那个日志文件贴到本仓库的 Issues 就行（地址见包外说明里的「出问题了」）。"
   if (Test-Path $script:InstallLog) { Write-Note "安装日志：$script:InstallLog" }
-  exit 1
+  $script:ExitCode = 1
+} finally {
+  # 不管正常结束、抛异常还是提前 return，都要有一行「结束」：退出码、耗时、是不是异常结束。
+  $elapsed = [int](((Get-Date) - $script:StartedAt).TotalSeconds)
+  $verdict = if ($script:ExitCode -eq 0) { '正常结束' } else { "异常结束（退出码 $($script:ExitCode)）" }
+  try {
+    Add-Content -LiteralPath $script:LauncherLog -Encoding UTF8 -ErrorAction SilentlyContinue -Value ((Get-Date -Format 'HH:mm:ss') + "  === 结束 " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + " · 退出码 $($script:ExitCode) · 耗时 $elapsed 秒 · $verdict ===")
+  } catch { }
+  if ($script:ExitCode -ne 0) { try { Write-Note "这次是异常结束（退出码 $($script:ExitCode)）。日志：$script:LauncherLog" } catch { } }
 }
+exit $script:ExitCode
