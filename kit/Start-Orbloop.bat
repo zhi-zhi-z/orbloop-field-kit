@@ -3,17 +3,20 @@ setlocal
 set "OLDCP="
 for /f "tokens=2 delims=:" %%a in ('chcp') do set "OLDCP=%%a"
 chcp 65001 >nul
+title orbloop 启动器
 set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 if not exist "%PS%" set "PS=powershell.exe"
-"%PS%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0orbloop-trial.ps1"
+"%PS%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0launcher.ps1"
 set "RC=%ERRORLEVEL%"
 if defined OLDCP chcp%OLDCP% >nul
-set "TLOG=%LOCALAPPDATA%\OrbloopTrial\trial.log"
-if defined ORBLOOP_TRIAL_HOME set "TLOG=%ORBLOOP_TRIAL_HOME%\trial.log"
+set "TBASE=%LOCALAPPDATA%\OrbloopTrial"
+if defined ORBFIELD_HOME set "TBASE=%ORBFIELD_HOME%"
+set "TLOG="
+for /f "delims=" %%f in ('dir /b /o-d "%TBASE%\launcher-*.log" 2^>nul') do if not defined TLOG set "TLOG=%TBASE%\%%f"
 echo.
 echo [exit] %RC%
-if exist "%TLOG%" (echo [log] %TLOG%) else (echo [log] not found: %TLOG%)
-if not defined ORBLOOP_TRIAL_NO_PAUSE (
+if defined TLOG (echo [log] %TLOG%) else (echo [log] not found: %TBASE%\launcher-*.log)
+if not defined ORBFIELD_NO_PAUSE (
   echo.
   pause
 )
