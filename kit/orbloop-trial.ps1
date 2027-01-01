@@ -28,11 +28,19 @@ function Invoke-NativeLog {
   $ErrorActionPreference = 'Continue'
   try { & $Command *> $LogPath; return $LASTEXITCODE } finally { $ErrorActionPreference = $old }
 }
-function Invoke-NativeRun {
+function Invoke-NativeTee {
   param([scriptblock]$Command)
   $old = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
-  try { & $Command; $script:LastNativeExit = $LASTEXITCODE } finally { $ErrorActionPreference = $old }
+  try {
+    # 子进程的 stdout 与 stderr 都过一遍 Tee-Object：屏幕上照旧看得见，同时落进 run-<时间>.log，
+    # 这样「窗口一闪就没了」也还能拿到 orbloop 自己的最后几句话。
+    # 代价：子进程的 stdout 变成管道，orbloop 会按「非 TTY」降级（不画原地进度条、颜色简化）；
+    # stdin 仍然是控制台，所以 y / a / A / n 那种单键确认照常可用。
+    # 2>&1 之后 stderr 行会变成 ErrorRecord，直接 Out-Host 会把 PowerShell 的错误框也印进日志；先转成纯文本再 tee。
+    & $Command 2>&1 | ForEach-Object { if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.ToString() } else { $_ } } | Tee-Object -FilePath $script:RunLog -Append | Out-Host
+    return $LASTEXITCODE
+  } finally { $ErrorActionPreference = $old }
 }
 
 $script:Base = if ($env:ORBLOOP_TRIAL_HOME) { $env:ORBLOOP_TRIAL_HOME } else { Join-Path $env:LOCALAPPDATA 'OrbloopTrial' }
@@ -42,6 +50,8 @@ $script:Prefix = Join-Path $script:Base 'prefix'
 $script:DataHome = Join-Path $script:Base 'data'
 $script:InstallLog = Join-Path $script:Base 'install.log'
 $script:TrialLog = Join-Path $script:Base 'trial.log'
+# 子进程（orbloop 本体）的输出单独一份：窗口被关掉也留得下最后几行。
+$script:RunLog = Join-Path $script:Base ("run-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + ".log")
 # Node 版本故意写死，保证这台电脑每次装出来是同一个版本；发新版安装包时同步改这一行。
 $script:NodeVersion = 'v24.14.0'
 # 这次运行说过的话都追加进 trial.log；超过 512 KB 就重开一个，免得越积越大。
@@ -323,26 +333,44 @@ function Main {
   # 必须紧挨着启动这一行设置：放到脚本顶部会被后面的环境准备覆盖掉。
   # 注意：当前已发布版本的 orbloop 还不读这个变量，设了也不会写文件、不会报错，属于提前埋点，别以为它已经生效。
   $env:ORBLOOP_UI_LOG = "1"
-  Invoke-NativeRun { & $shim }
-  $code = $script:LastNativeExit
+  Write-LogLine ("子进程输出同时写：$script:RunLog")
+  $code = Invoke-NativeTee { & $shim }
   Write-Host ""
   if ($code -eq 0) { Write-Ok "OrbLoop 已退出。" }
-  else { Write-Bad "OrbLoop 退出码 $code。日志在 $script:TrialLog，发给发你这个包的人。" }
+  else { Write-Bad "OrbLoop 退出码 $code。日志在 $script:TrialLog，子进程输出在 $script:RunLog，发给发你这个包的人。" }
   $script:ExitCode = $code
   Write-Note "本次记录在：$script:TrialLog"
 }
 
 $script:ExitCode = 0
+$script:StartedAt = Get-Date
+# 用户按 Ctrl+C 时至少留一行，别让日志停在「第 3 步 / 3」让人以为是自己崩的。
+try {
+  $cancelHandler = [ConsoleCancelEventHandler]{
+    param($sender, $e)
+    try { Add-Content -LiteralPath $script:TrialLog -Value ((Get-Date -Format 'HH:mm:ss') + '  === 收到 Ctrl+C：用户中断 ===') -Encoding UTF8 -ErrorAction SilentlyContinue } catch { }
+  }
+  [Console]::add_CancelKeyPress($cancelHandler)
+} catch { }
+
 try {
   # Call Main as a statement (not `$rc = Main`): native CLI output must flow
   # to this process's stdout, not be captured into the return value.
   Main
-  exit $script:ExitCode
 } catch {
   Write-Host ""
   Write-Bad "出错了：$($_.Exception.Message)"
   Write-Note "窗口关掉也不怕，上面这些已经写进日志：$script:TrialLog"
   Write-Note "把那个日志文件发给发你这个包的人就行。"
   if (Test-Path $script:InstallLog) { Write-Note "安装日志：$script:InstallLog" }
-  exit 1
+  $script:ExitCode = 1
+} finally {
+  # 不管正常结束、抛异常还是提前 return，都要有一行「结束」：退出码、耗时、是不是异常结束。
+  $elapsed = [int](((Get-Date) - $script:StartedAt).TotalSeconds)
+  $verdict = if ($script:ExitCode -eq 0) { '正常结束' } else { "异常结束（退出码 $($script:ExitCode)）" }
+  try {
+    Add-Content -LiteralPath $script:TrialLog -Encoding UTF8 -ErrorAction SilentlyContinue -Value ((Get-Date -Format 'HH:mm:ss') + "  === 结束 " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + " · 退出码 $($script:ExitCode) · 耗时 $elapsed 秒 · $verdict ===")
+  } catch { }
+  if ($script:ExitCode -ne 0) { try { Write-Note "这次是异常结束（退出码 $($script:ExitCode)）。日志：$script:TrialLog" } catch { } }
 }
+exit $script:ExitCode
