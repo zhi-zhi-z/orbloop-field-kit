@@ -142,6 +142,44 @@ function Compare-VersionString([string]$a, [string]$b) {
   }
   return 0
 }
+function Read-TrialKeyLine {
+  $inputRedirected = $false
+  try { $inputRedirected = [Console]::IsInputRedirected } catch { $inputRedirected = $false }
+  if ($inputRedirected) {
+    # Piped/non-interactive launch (tests, scripts): read one line instead of a
+    # secure console prompt, which would wait forever without a real console.
+    try { return [Console]::In.ReadLine() } catch { return $null }
+  }
+  $sec = $null
+  try { $sec = Read-Host -AsSecureString "把 key 粘到这里，按回车（输入不会显示）" } catch { $sec = $null }
+  if (-not $sec) { return $null }
+  $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+  try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+
+# 有人会把整行（DEEPSEEK_API_KEY=sk-…）或带引号的串一起粘进来：先剥壳再校验。
+function ConvertTo-TrialKeyCandidate([string]$raw) {
+  $s = ([string]$raw).Trim()
+  $s = $s -replace '^(?i)\s*export\s+', ''
+  $s = $s -replace '^(?i)\s*DEEPSEEK_API_KEY\s*=\s*', ''
+  $s = $s.Trim()
+  if ($s.Length -ge 2) {
+    $quoteChars = [char[]](0x22, 0x27, 0x60, 0x201C, 0x201D, 0x2018, 0x2019)
+    if (($quoteChars -contains $s[0]) -and ($quoteChars -contains $s[$s.Length - 1])) { $s = $s.Substring(1, $s.Length - 2).Trim() }
+  }
+  return ($s -replace '\s', '')
+}
+
+# 返回空字符串表示格式没问题；否则返回一句人话，说明哪里不对。
+function Test-TrialKeyShape([string]$key) {
+  if (-not $key) { return '里面什么都没有' }
+  if ($key -notmatch '^(?i)sk-') { return '不是 sk- 开头' }
+  if ($key.Length -lt 20) { return '太短了，像是没复制全' }
+  if ($key.Length -gt 100) { return '太长了，可能把别的字一起粘进来了' }
+  if ($key -match '[^A-Za-z0-9_\-]') { return '里面有空格或别的字符' }
+  return ''
+}
+
 function Read-TrialKey {
   $envFile = Join-Path $script:Workspace '.env'
   if (Test-Path $envFile) {
@@ -158,31 +196,38 @@ function Read-TrialKey {
     } catch { }
   }
   Write-Host ""
-  Write-Note "第一次使用需要一把 DeepSeek 访问密钥（API key，sk- 开头），没有它进不了聊天界面。"
-  Write-Note "我现在打开申请页面；你已经有 key 的话，把浏览器关掉就行："
-  Write-Note "  https://platform.deepseek.com/api_keys"
-  if ($env:ORBLOOP_TRIAL_NO_BROWSER -ne '1') {
-    try { Start-Process 'https://platform.deepseek.com/api_keys' } catch { Write-Note "浏览器没有自动打开，请手动复制上面的网址。" }
-  }
+  Write-Note "第一次要一把 DeepSeek 的访问密钥（API key，sk- 开头），没有它进不了聊天界面。"
+  Write-Note "最快的办法：在微信里问发你这个包的人要一把现成的，30 秒就能拿到（不用注册、不用充值、不用实名）。"
+  Write-Note "拿到后把整串粘到这里、按回车（输入不显示）。它长这样："
+  Write-Note "  sk-1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d"
+  Write-Note "想自己申请（要注册、要充值、要实名，比上面慢得多）：浏览器打开 https://platform.deepseek.com/api_keys"
+  Write-Note "  也可以在这里输入 o 再回车，我替你打开那个页面。"
   $key = ''
-  $inputRedirected = $false
-  try { $inputRedirected = [Console]::IsInputRedirected } catch { $inputRedirected = $false }
-  if ($inputRedirected) {
-    # Piped/non-interactive launch (tests, scripts): read one line instead of a
-    # secure console prompt, which would wait forever without a real console.
-    try { $line = [Console]::In.ReadLine(); if ($line) { $key = ($line -replace '\s', '').Trim() } } catch { }
-  } else {
-    $sec = $null
-    try { $sec = Read-Host -AsSecureString "把复制的 key 粘贴到这里，按回车（输入不会显示）" } catch { $sec = $null }
-    if ($sec) {
-      $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
-      try { $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+  $attempt = 0
+  while ($attempt -lt 3) {
+    $raw = Read-TrialKeyLine
+    if ($null -eq $raw) { break }
+    if ($raw.Trim() -match '^(?i)o$') {
+      if ($env:ORBLOOP_TRIAL_NO_BROWSER -eq '1') {
+        Write-Note "这个环境里我不开浏览器，请自己复制上面的地址。"
+      } else {
+        try { Start-Process 'https://platform.deepseek.com/api_keys'; Write-Note "申请页已经打开了；申请完把 key 复制回来粘这里。" } catch { Write-Note "浏览器没有自动打开，请手动复制上面的网址。" }
+      }
+      continue
     }
-    $key = ($key -replace '\s', '').Trim()
+    $candidate = ConvertTo-TrialKeyCandidate $raw
+    $problem = Test-TrialKeyShape $candidate
+    if ($problem) {
+      Write-Bad ("这串看着不像 key：" + $problem + "。只粘 sk- 开头那一串，再试一次。")
+      $attempt++
+      continue
+    }
+    $key = $candidate
+    break
   }
   if (-not $key) {
-    Write-Bad "我没收到 key，现在还不能开始。"
-    Write-Note "创建并复制 key 后，重新双击 Start-Orbloop 即可（key 是调模型用的，没有它进不了聊天界面）。"
+    Write-Bad "我没拿到一个能用的 key，现在还不能开始。"
+    Write-Note "去微信找发你这个包的人要一把现成的（30 秒），拿到后重新双击 Start-Orbloop 粘进来就行（key 是调模型用的，没有它进不了聊天界面）。"
     return ''
   }
   $lines = @()
@@ -196,7 +241,7 @@ function Read-TrialKey {
   if (-not $found) { $out += "DEEPSEEK_API_KEY=$key" }
   $utf8 = New-Object System.Text.UTF8Encoding($false)
   [System.IO.File]::WriteAllText($envFile, (($out -join "`n") + "`n"), $utf8)
-  Write-Ok "key 存好了：$envFile（只存在这台电脑上；只在调模型时发给 DeepSeek）"
+  Write-Ok "key 存好了：$envFile（只存在这台电脑上；只在调模型时发给 DeepSeek；双击「反馈打包」生成的包里不含这个 .env）"
   return $key
 }
 
