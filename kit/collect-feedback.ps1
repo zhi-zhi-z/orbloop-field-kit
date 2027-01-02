@@ -21,8 +21,45 @@ function Write-Note([string]$text) { Write-Host "   $text" -ForegroundColor Gray
 function Write-Bad([string]$text) { Write-Host "   [!!] $text" -ForegroundColor Red }
 
 $script:PackRule = 'd5-1'
-$script:Base = if ($env:ORBFIELD_HOME) { $env:ORBFIELD_HOME } else { Join-Path $env:LOCALAPPDATA 'OrbloopTrial' }
-$script:Workspace = if ($env:ORBFIELD_WORKSPACE) { $env:ORBFIELD_WORKSPACE } else { Join-Path $env:USERPROFILE 'OrbloopTrial' }
+$script:PackRule = 'd5-1'
+# 安装位置与启动器同源：启动器首装时写一行到记录里，这里只读，不问、不建目录。
+# 采集脚本自己不能决定安装位置，否则它会采到一个用户没在用的目录，包看起来是空的。
+$script:RootRecord = Join-Path $env:APPDATA 'orbloop-field-kit\root.txt'
+
+function Read-RootRecord {
+  try {
+    if (Test-Path -LiteralPath $script:RootRecord) {
+      $line = Get-Content -LiteralPath $script:RootRecord -TotalCount 1 -ErrorAction Stop
+      if ($line) { $p = $line.Trim(); if ($p) { return $p } }
+    }
+  } catch { }
+  return ''
+}
+
+function Select-RootCandidate {
+  $sys = ([System.IO.Path]::GetPathRoot($env:SystemDrive)).TrimEnd('\')
+  $best = $null
+  try {
+    foreach ($d in [System.IO.DriveInfo]::GetDrives()) {
+      if ($d.DriveType -ne [System.IO.DriveType]::Fixed) { continue }
+      if (-not $d.IsReady) { continue }
+      if ($d.Name.TrimEnd('\') -eq $sys) { continue }
+      if ($d.AvailableFreeSpace -lt 2GB) { continue }
+      if (-not $best -or $d.AvailableFreeSpace -gt $best.AvailableFreeSpace) { $best = $d }
+    }
+  } catch { }
+  if ($best) { return (Join-Path $best.Name 'OrbloopField') }
+  return (Join-Path $env:LOCALAPPDATA 'OrbloopField')
+}
+
+if ($env:ORBFIELD_HOME -or $env:ORBFIELD_WORKSPACE) {
+  $script:Root = $null
+} else {
+  $script:Root = Read-RootRecord
+  if (-not $script:Root) { $script:Root = Select-RootCandidate }
+}
+$script:Base = if ($env:ORBFIELD_HOME) { $env:ORBFIELD_HOME } elseif ($script:Root) { Join-Path $script:Root 'program' } else { Join-Path $env:LOCALAPPDATA 'OrbloopTrial' }
+$script:Workspace = if ($env:ORBFIELD_WORKSPACE) { $env:ORBFIELD_WORKSPACE } elseif ($script:Root) { Join-Path $script:Root 'workspace' } else { Join-Path $env:USERPROFILE 'OrbloopTrial' }
 $script:OutDir = if ($env:ORBFIELD_FEEDBACK_DIR) { $env:ORBFIELD_FEEDBACK_DIR } else { [Environment]::GetFolderPath('Desktop') }
 $script:MaxFileBytes = 300 * 1024
 $script:MaxFileLines = 200

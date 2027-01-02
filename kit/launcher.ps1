@@ -44,8 +44,96 @@ function Invoke-NativeTee {
   } finally { $ErrorActionPreference = $old }
 }
 
-$script:Base = if ($env:ORBFIELD_HOME) { $env:ORBFIELD_HOME } else { Join-Path $env:LOCALAPPDATA 'OrbloopTrial' }
-$script:Workspace = if ($env:ORBFIELD_WORKSPACE) { $env:ORBFIELD_WORKSPACE } else { Join-Path $env:USERPROFILE 'OrbloopTrial' }
+# 安装位置：一次选定，记在一份一行文本里，之后每次读同一处。
+# 便携 Node 与 npm 前缀各上百 MB，运行数据与生成的文件还会继续长；默认落系统盘等于把系统盘当仓库用。
+# 记录里只有安装根；程序与运行数据、工作区仍是根下两个子目录，删的时候能分开处理。
+$script:RootRecord = Join-Path $env:APPDATA 'orbloop-field-kit\root.txt'
+
+function Select-RootCandidate {
+  # 系统盘以外、可以写的本地固定磁盘里，挑剩余空间最大的那块。
+  $sys = ([System.IO.Path]::GetPathRoot($env:SystemDrive)).TrimEnd('\')
+  $best = $null
+  try {
+    foreach ($d in [System.IO.DriveInfo]::GetDrives()) {
+      if ($d.DriveType -ne [System.IO.DriveType]::Fixed) { continue }
+      if (-not $d.IsReady) { continue }
+      if ($d.Name.TrimEnd('\') -eq $sys) { continue }
+      if ($d.AvailableFreeSpace -lt 2GB) { continue }
+      if (-not $best -or $d.AvailableFreeSpace -gt $best.AvailableFreeSpace) { $best = $d }
+    }
+  } catch { }
+  if ($best) { return (Join-Path $best.Name 'OrbloopField') }
+  return (Join-Path $env:LOCALAPPDATA 'OrbloopField')
+}
+
+function Test-UsableRoot([string]$root) {
+  try {
+    if (-not $root) { return $false }
+    if ($root -match '^[A-Za-z]:\\?$') { return $false }
+    New-Item -ItemType Directory -Force -Path $root | Out-Null
+    $probe = Join-Path $root ('.probe-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+    [System.IO.File]::WriteAllText($probe, 'ok')
+    Remove-Item -LiteralPath $probe -Force
+    return $true
+  } catch { return $false }
+}
+
+function Read-RootRecord {
+  try {
+    if (Test-Path -LiteralPath $script:RootRecord) {
+      $line = Get-Content -LiteralPath $script:RootRecord -TotalCount 1 -ErrorAction Stop
+      if ($line) { $p = $line.Trim(); if ($p) { return $p } }
+    }
+  } catch { }
+  return ''
+}
+
+function Save-RootRecord([string]$root) {
+  try {
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $script:RootRecord) | Out-Null
+    [System.IO.File]::WriteAllText($script:RootRecord, $root + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
+  } catch { }
+}
+
+function Resolve-Root {
+  $saved = Read-RootRecord
+  if ($saved -and (Test-Path -LiteralPath $saved)) { return $saved }
+  $candidate = Select-RootCandidate
+  # 只问一次，不是每次双击都问：交互环境里给一次改的机会，直接回车就用候选位置。
+  $interactive = $false
+  try { $interactive = -not [Console]::IsInputRedirected } catch { $interactive = $false }
+  if ($interactive -and (-not $env:ORBFIELD_NO_PROMPT)) {
+    Write-Host ""
+    Write-Host ">> 放在哪个位置" -ForegroundColor Cyan
+    Write-LogLine ">> 询问安装位置，候选 $candidate"
+    Write-Note "我默认放在系统盘以外的盘，只在这台电脑上选这一次。"
+    Write-Note "直接回车就是：$candidate"
+    Write-Note "想换，输入一个路径再回车（例如 D:\Orbloop）。"
+    Write-Host "   位置：" -NoNewline
+    $typed = ''
+    try { $typed = [Console]::ReadLine() } catch { $typed = '' }
+    if ($typed -and $typed.Trim()) {
+      $t = $typed.Trim().Trim('"')
+      if (Test-UsableRoot $t) { $candidate = $t }
+      else { Write-Bad "这个位置写不进去（$t），这次先用候选位置。" }
+    }
+  }
+  if (-not (Test-UsableRoot $candidate)) {
+    $candidate = Join-Path $env:LOCALAPPDATA 'OrbloopField'
+    Test-UsableRoot $candidate | Out-Null
+  }
+  Save-RootRecord $candidate
+  return $candidate
+}
+
+if ($env:ORBFIELD_HOME -or $env:ORBFIELD_WORKSPACE) {
+  # 显式指定路径（回归脚本与手工排障用）：不进询问、不写记录。
+  $script:Root = $null
+} else {
+  $script:Root = Resolve-Root
+}
+$script:Base = if ($env:ORBFIELD_HOME) { $env:ORBFIELD_HOME } elseif ($script:Root) { Join-Path $script:Root 'program' } else { Join-Path $env:LOCALAPPDATA 'OrbloopField\program' }
+$script:Workspace = if ($env:ORBFIELD_WORKSPACE) { $env:ORBFIELD_WORKSPACE } elseif ($script:Root) { Join-Path $script:Root 'workspace' } else { Join-Path $env:USERPROFILE 'OrbloopTrial' }
 $script:NodeDir = Join-Path $script:Base 'node'
 $script:Prefix = Join-Path $script:Base 'prefix'
 $script:DataHome = Join-Path $script:Base 'data'

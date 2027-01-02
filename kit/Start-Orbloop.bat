@@ -9,7 +9,9 @@ if not exist "%PS%" set "PS=powershell.exe"
 "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0launcher.ps1"
 set "RC=%ERRORLEVEL%"
 if defined OLDCP chcp%OLDCP% >nul
-set "TBASE=%LOCALAPPDATA%\OrbloopTrial"
+set "TBASE="
+if exist "%APPDATA%\orbloop-field-kit\root.txt" set /p TBASE=<"%APPDATA%\orbloop-field-kit\root.txt"
+if defined TBASE (set "TBASE=%TBASE%\program") else (set "TBASE=%LOCALAPPDATA%\OrbloopTrial")
 if defined ORBFIELD_HOME set "TBASE=%ORBFIELD_HOME%"
 set "TLOG="
 for /f "delims=" %%f in ('dir /b /o-d "%TBASE%\launcher-*.log" 2^>nul') do if not defined TLOG set "TLOG=%TBASE%\%%f"
